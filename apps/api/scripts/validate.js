@@ -79,3 +79,6 @@ if (failures.length) {
 
 require(path.join(root, "app"));
 console.log(`Validated ${files.length} JavaScript files and loaded the Express app.`);
+// Loading the Express app opens the database and Socket.IO listeners. The
+// validator only needs to prove the app can be required, so exit explicitly.
+process.exit(0);

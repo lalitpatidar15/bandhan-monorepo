@@ -11,7 +11,6 @@ const Enrollment = require("../models/student/Enrollment");
 const Progress = require("../models/student/CourseProgress");
 const Wishlist = require("../models/shared/Wishlist");
 const Notification = require("../models/shared/Notification");
-const Review = require("../models/shared/Review");
 const ReviewInstructor = require("../models/student/ReviewInstructor");
 
 const PASS = "Password@123";
@@ -28,7 +27,6 @@ async function seed() {
     Progress.deleteMany({}),
     Wishlist.deleteMany({}),
     Notification.deleteMany({}),
-    Review.deleteMany({}),
     ReviewInstructor.deleteMany({}),
   ]);
   console.log("Cleared existing academy collections.");
@@ -275,9 +273,7 @@ async function seed() {
     await Notification.create({ userId: s._id, userModel: "Student", title: "Welcome to Bandhan Academy", message: "Start your learning journey today!", type: "system" });
   }
 
-  // ---------- Reviews ----------
-  await Review.create({ studentId: students[0]._id, courseId: courses[0]._id, rating: 5, review: "Excellent course, very practical!" });
-  await Review.create({ studentId: students[3]._id, courseId: courses[1]._id, rating: 4, review: "Loved the lighting module." });
+  // ---------- Instructor reviews ----------
   await ReviewInstructor.create({ courseId: courses[0]._id, studentId: students[0]._id, instructorId: instructors[0]._id, rating: 5, review: "Priya is a great instructor.", instructorResponse: "" });
 
   console.log("Seed complete.");

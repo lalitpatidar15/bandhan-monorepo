@@ -73,6 +73,8 @@ const productRoutes = require("./routes/ecommUser/productRoutes");
 
 const eventRoutes = require("./routes/ecommUser/eventRoutes");
 
+const eventOsRoutes = require("./routes/ecommUser/eventOsRoutes");
+
 const dashboardRoutes = require("./routes/ecommUser/dashboardRoutes");
 
 const activityRoutes = require("./routes/ecommUser/activityRoutes");
