@@ -11,7 +11,7 @@ export const Herosection = () => {
             <h1 className="bhn-hero-title mt-5">One beautiful place to <em className="not-italic text-[var(--bhn-brand-200)]">celebrate, grow</em> and build.</h1>
             <p className="bhn-hero-desc">Discover venues, services and products for a celebration. Build your career with jobs and expert-led courses. Every next step begins at Bandhan.</p>
             <div className="bhn-hero-actions">
-              <a href="#catalog/venues" className="bhn-btn bhn-btn-primary bhn-btn-lg">Explore experiences <ArrowRight size={17} /></a>
+              <a href="/explore?type=venues" className="bhn-btn bhn-btn-primary bhn-btn-lg">Explore experiences <ArrowRight size={17} /></a>
               <a href="#portals" className="bhn-btn bhn-btn-secondary bhn-btn-lg"><PlayCircle size={18} /> Meet the portals</a>
             </div>
             <div className="mt-10 grid max-w-lg grid-cols-3 border-t border-[color:var(--bhn-text-on-brand-20)] pt-5 text-sm"><div><strong className="block text-2xl text-[var(--bhn-text-on-brand)]" style={{ fontFamily: "var(--bhn-font-display)" }}>5</strong><span className="text-[var(--bhn-text-on-brand)] opacity-75">connected portals</span></div><div><strong className="block text-2xl text-[var(--bhn-text-on-brand)]" style={{ fontFamily: "var(--bhn-font-display)" }}>1</strong><span className="text-[var(--bhn-text-on-brand)] opacity-75">trusted ecosystem</span></div><div><strong className="block text-2xl text-[var(--bhn-text-on-brand)]" style={{ fontFamily: "var(--bhn-font-display)" }}>∞</strong><span className="text-[var(--bhn-text-on-brand)] opacity-75">possibilities</span></div></div>

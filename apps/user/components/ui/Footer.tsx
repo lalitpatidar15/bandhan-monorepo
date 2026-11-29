@@ -1,7 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { FormEvent, useId, useState } from "react";
 import { Logo } from "@bandhan/ui";
+import { getApiMessage } from "@/lib/apiError";
+import { useSubscribeNewsletterMutation } from "@/store/api/publicApi";
+
+interface FooterLink {
+  label: string;
+  href: string;
+}
 
 interface FooterProps {
   variant?:
@@ -19,12 +26,28 @@ export default function Footer({
   variant = "full",
   className = "",
 }: FooterProps) {
+  const emailInputId = useId();
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [subscribe, { isLoading }] = useSubscribeNewsletterMutation();
 
+  const handleSubscribe = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setMessage("");
+
+    try {
+      const result = await subscribe({ email: email.trim() }).unwrap();
+      setEmail("");
+      setMessage(result.message || "You are subscribed to Bandhan updates.");
+    } catch (error) {
+      setMessage(getApiMessage(error, "We could not subscribe you right now. Please try again."));
+    }
+  };
 
   const renderMinimalFooter = (
     brand: string,
     copyright: string,
-    links: string[]
+    links: FooterLink[]
   ) => {
     return (
       <footer
@@ -42,13 +65,14 @@ export default function Footer({
           </p>
 
           <div className="flex items-center gap-3 flex-wrap justify-center md:justify-end">
-            {links.map((item, i) => (
-              <span
-                key={i}
-                className="text-[10px] tracking-wide uppercase cursor-pointer hover:text-[var(--bhn-text)]"
+            {links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="text-[10px] tracking-wide uppercase hover:text-[var(--bhn-text)] hover:underline"
               >
-                {item}
-              </span>
+                {link.label}
+              </a>
             ))}
           </div>
 
@@ -61,18 +85,32 @@ export default function Footer({
   if (variant === "booking") {
     return renderMinimalFooter(
       "Bandhan",
-      "© 2026 BANDHAN EVENT PLANNING. SUN-BAKED SIMPLICITY.",
-      ["Terms", "Privacy", "Contact", "Instagram"]
+      "© 2026 BANDHAN EVENT HUB. ALL RIGHTS RESERVED.",
+      [
+        { label: "Terms", href: "/terms-of-service" },
+        { label: "Privacy", href: "/privacy-policy" },
+        { label: "Contact", href: "/contact-us" },
+        { label: "Community", href: "/community" },
+      ]
     );
   }
 
   if (variant === "conformation" || variant === "checkout") {
     return renderMinimalFooter(
-      "Sahara",
-      "© 2024 Sahara Event Marketplace. Sun-baked simplicity.",
+      "Bandhan",
+      "© 2026 BANDHAN EVENT HUB. ALL RIGHTS RESERVED.",
       variant === "checkout"
-        ? ["Privacy Policy", "Terms of Service", "Help Center", "Contact Us"]
-        : ["Terms", "Privacy", "Contact"]
+        ? [
+            { label: "Privacy Policy", href: "/privacy-policy" },
+            { label: "Terms of Service", href: "/terms-of-service" },
+            { label: "Help Center", href: "/support" },
+            { label: "Contact Us", href: "/contact-us" },
+          ]
+        : [
+            { label: "Terms", href: "/terms-of-service" },
+            { label: "Privacy", href: "/privacy-policy" },
+            { label: "Contact", href: "/contact-us" },
+          ]
     );
   }
 
@@ -86,10 +124,10 @@ export default function Footer({
           <Logo size="sm" />
         </div>
         <div className="flex flex-wrap justify-center gap-3 mb-1">
-          <span>TERMS OF SERVICE</span>
-          <span>PRIVACY POLICY</span>
-          <span>CONTACT US</span>
-          <span>ABOUT</span>
+          <a href="/terms-of-service" className="hover:text-[var(--bhn-brand-700)]">TERMS OF SERVICE</a>
+          <a href="/privacy-policy" className="hover:text-[var(--bhn-brand-700)]">PRIVACY POLICY</a>
+          <a href="/contact-us" className="hover:text-[var(--bhn-brand-700)]">CONTACT US</a>
+          <a href="/about" className="hover:text-[var(--bhn-brand-700)]">ABOUT</a>
         </div>
         <p className="mt-2">
           © 2026 BANDHAN EVENT PLANNING. ALL RIGHTS RESERVED.
@@ -115,39 +153,51 @@ export default function Footer({
 
           <div>
             <h3 className="font-semibold text-[var(--bhn-text)] mb-1">Explore</h3>
-            <p>All Venues</p>
-            <p>Featured Photographers</p>
-            <p>Luxury Catering</p>
-            <p>Floral Designers</p>
+            <a href="/explore?type=venues" className="block hover:text-[var(--bhn-brand-700)]">All Venues</a>
+            <a href="/explore?type=services" className="block hover:text-[var(--bhn-brand-700)]">Featured Services</a>
+            <a href="/explore?type=products" className="block hover:text-[var(--bhn-brand-700)]">Products</a>
+            <a href="/rentals" className="block hover:text-[var(--bhn-brand-700)]">Rentals</a>
           </div>
 
           <div>
             <h3 className="font-semibold text-[var(--bhn-text)] mb-1">Company</h3>
-            <p>Our Story</p>
-            <p>Careers</p>
-            <p>Contact Us</p>
-            <p>Press</p>
+            <a href="/about" className="block hover:text-[var(--bhn-brand-700)]">Our Story</a>
+            <a href="/blogs" className="block hover:text-[var(--bhn-brand-700)]">Stories</a>
+            <a href="/contact-us" className="block hover:text-[var(--bhn-brand-700)]">Contact Us</a>
+            <a href="/offers" className="block hover:text-[var(--bhn-brand-700)]">Offers</a>
           </div>
 
           <div>
             <h3 className="font-semibold text-[var(--bhn-text)] mb-1">Stay Inspired</h3>
-            <div className="flex">
+            <form onSubmit={handleSubscribe} className="flex">
+              <label htmlFor={emailInputId} className="sr-only">Email address</label>
               <input
+                id={emailInputId}
+                type="email"
+                required
+                autoComplete="email"
                 placeholder="Your email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
                 className="flex-1 px-2.5 py-1.5 border border-[var(--bhn-border-strong)] rounded-l-md text-xs bg-[var(--bhn-surface)] text-[var(--bhn-text)]"
               />
-              <button className="px-4 bg-[var(--bhn-brand-700)] text-[var(--bhn-text-on-brand)] rounded-r-md">
-                Join
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="px-4 bg-[var(--bhn-brand-700)] text-[var(--bhn-text-on-brand)] rounded-r-md disabled:opacity-70"
+              >
+                {isLoading ? "Joining…" : "Join"}
               </button>
-            </div>
+            </form>
+            {message ? <p className="mt-1 text-[10px] text-[var(--bhn-text-muted)]" role="status">{message}</p> : null}
           </div>
         </div>
 
         <div className="border-t border-[var(--bhn-border)] px-4 py-3 text-[10px] text-[var(--bhn-text-muted)] flex justify-between">
-          <p>© 2026 Bandhan Marketplace</p>
+          <p>© 2026 BANDHAN EVENT HUB. ALL RIGHTS RESERVED.</p>
           <div className="flex gap-4">
-            <p>Privacy Policy</p>
-            <p>Terms of Service</p>
+            <a href="/privacy-policy" className="hover:text-[var(--bhn-brand-700)]">Privacy Policy</a>
+            <a href="/terms-of-service" className="hover:text-[var(--bhn-brand-700)]">Terms of Service</a>
           </div>
         </div>
       </footer>
@@ -161,12 +211,12 @@ export default function Footer({
         className={`mt-16 border-t border-[var(--bhn-border)] bg-[var(--bhn-bg)] ${className}`}
       >
         <div className="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between text-xs text-[var(--bhn-text-muted)]">
-          <p>© 2024 Bandhan Collective. Curated for the refined host.</p>
+          <p>© 2026 BANDHAN EVENT HUB. ALL RIGHTS RESERVED.</p>
           <div className="flex flex-wrap gap-2 sm:gap-3 mt-1 md:mt-0">
-            <span>Privacy Policy</span>
-            <span>Terms of Service</span>
-            <span>Sustainability</span>
-            <span>Contact Us</span>
+            <a href="/privacy-policy" className="hover:text-[var(--bhn-brand-700)]">Privacy Policy</a>
+            <a href="/terms-of-service" className="hover:text-[var(--bhn-brand-700)]">Terms of Service</a>
+            <a href="/about" className="hover:text-[var(--bhn-brand-700)]">About Us</a>
+            <a href="/contact-us" className="hover:text-[var(--bhn-brand-700)]">Contact Us</a>
           </div>
         </div>
       </footer>
@@ -186,17 +236,24 @@ export default function Footer({
             </p>
           </div>
           <form
-            onSubmit={(e) => e.preventDefault()}
-            className="flex w-full max-w-md gap-2 md:ml-auto"
+            onSubmit={handleSubscribe}
+            className="flex w-full max-w-md flex-wrap gap-2 md:ml-auto"
           >
+            <label htmlFor={emailInputId} className="sr-only">Email address</label>
             <input
+              id={emailInputId}
               type="email"
+              required
+              autoComplete="email"
               placeholder="Your email address"
-              className="bhn-input flex-1"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className="bhn-input min-w-0 flex-1"
             />
-            <button className="bhn-btn bhn-btn-primary">
-              Subscribe
+            <button type="submit" disabled={isLoading} className="bhn-btn bhn-btn-primary disabled:opacity-70">
+              {isLoading ? "Subscribing…" : "Subscribe"}
             </button>
+            {message ? <p className="w-full text-xs text-[var(--bhn-text-muted)]" role="status">{message}</p> : null}
           </form>
         </div>
 
@@ -209,13 +266,13 @@ export default function Footer({
             </p>
             <div className="mt-4 flex gap-2">
               {["IG", "FB", "YT", "IN"].map((s) => (
-                <a
+                <span
                   key={s}
-                  href="#"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--bhn-border-strong)] text-[10px] font-semibold text-[var(--bhn-text-muted)] transition hover:bg-[var(--bhn-brand-50)] hover:text-[var(--bhn-brand-700)] hover:border-[var(--bhn-brand-300)]"
+                  title="Social profiles are not configured"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--bhn-border-strong)] text-[10px] font-semibold text-[var(--bhn-text-muted)]"
                 >
                   {s}
-                </a>
+                </span>
               ))}
             </div>
           </div>
@@ -233,20 +290,20 @@ export default function Footer({
           <div>
             <h4 className="text-[var(--bhn-text)] text-sm font-semibold mb-3">Company</h4>
             <ul className="space-y-2 text-xs text-[var(--bhn-text-muted)]">
-              <li><a href="/contact-us" className="hover:text-[var(--bhn-brand-700)]">About Us</a></li>
+              <li><a href="/about" className="hover:text-[var(--bhn-brand-700)]">About Us</a></li>
               <li><a href="/contact-us" className="hover:text-[var(--bhn-brand-700)]">Contact</a></li>
-              <li><a href="#" className="hover:text-[var(--bhn-brand-700)]">Careers</a></li>
-              <li><a href="#" className="hover:text-[var(--bhn-brand-700)]">Press</a></li>
+              <li><a href="/blogs" className="hover:text-[var(--bhn-brand-700)]">Stories</a></li>
+              <li><a href="/offers" className="hover:text-[var(--bhn-brand-700)]">Offers</a></li>
             </ul>
           </div>
 
           <div>
             <h4 className="text-[var(--bhn-text)] text-sm font-semibold mb-3">Support</h4>
             <ul className="space-y-2 text-xs text-[var(--bhn-text-muted)]">
-              <li><a href="#" className="hover:text-[var(--bhn-brand-700)]">Help Center</a></li>
-              <li><a href="#" className="hover:text-[var(--bhn-brand-700)]">Cancellation</a></li>
-              <li><a href="#" className="hover:text-[var(--bhn-brand-700)]">Privacy Policy</a></li>
-              <li><a href="#" className="hover:text-[var(--bhn-brand-700)]">Terms of Service</a></li>
+              <li><a href="/support" className="hover:text-[var(--bhn-brand-700)]">Help Center</a></li>
+              <li><a href="/refunds" className="hover:text-[var(--bhn-brand-700)]">Cancellation</a></li>
+              <li><a href="/privacy-policy" className="hover:text-[var(--bhn-brand-700)]">Privacy Policy</a></li>
+              <li><a href="/terms-of-service" className="hover:text-[var(--bhn-brand-700)]">Terms of Service</a></li>
             </ul>
           </div>
 
@@ -254,8 +311,8 @@ export default function Footer({
             <h4 className="text-[var(--bhn-text)] text-sm font-semibold mb-3">Community</h4>
             <ul className="space-y-2 text-xs text-[var(--bhn-text-muted)]">
               <li><a href="/community" className="hover:text-[var(--bhn-brand-700)]">Community</a></li>
-              <li><a href="#" className="hover:text-[var(--bhn-brand-700)]">Stories</a></li>
-              <li><a href="#" className="hover:text-[var(--bhn-brand-700)]">Refer & Earn</a></li>
+              <li><a href="/blogs" className="hover:text-[var(--bhn-brand-700)]">Stories</a></li>
+              <li><a href="/offers" className="hover:text-[var(--bhn-brand-700)]">Refer & Earn</a></li>
             </ul>
           </div>
         </div>

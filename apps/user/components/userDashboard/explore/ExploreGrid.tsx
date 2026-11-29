@@ -6,6 +6,7 @@ import { Pagination } from "@bandhan/ui";
 import { Check, Heart, MapPin, Scale, Star } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useCompare, CompareType } from "@/context/CompareContext";
+import { useAuth } from "@/hooks/useAuth";
 import {
   useGetWishlistQuery,
   useAddToWishlistMutation,
@@ -72,7 +73,10 @@ export function ExploreGrid({
   const router = useRouter();
   const { cartItems } = useCart();
   const { toggle, has } = useCompare();
-  const { data: wishlistData } = useGetWishlistQuery();
+  const { isAuthenticated, isInitialized } = useAuth();
+  const { data: wishlistData } = useGetWishlistQuery(undefined, {
+    skip: !isInitialized || !isAuthenticated,
+  });
   const [addToWishlist] = useAddToWishlistMutation();
   const [removeFromWishlist] = useRemoveFromWishlistMutation();
   const [currentPage, setCurrentPage] = useState(1);
@@ -100,6 +104,12 @@ export function ExploreGrid({
   };
 
   const handleWishlistToggle = async (item: ExploreItem) => {
+    if (!isAuthenticated) {
+      const returnTo = `${window.location.pathname}${window.location.search}`;
+      router.push(`/login?next=${encodeURIComponent(returnTo)}`);
+      return;
+    }
+
     const entityType = exploreTypeToCompareType[viewMode] as WishlistEntityType;
     const entityId = String(item.id);
     const existing = (wishlistData?.wishlist || []).find(

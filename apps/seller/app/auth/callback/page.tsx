@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiPost } from "@/lib/api";
 import { SsoLoadingScreen } from "@bandhan/ui";
@@ -9,6 +9,7 @@ function SellerSsoCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const exchangeStartedRef = useRef(false);
 
   useEffect(() => {
     const code = searchParams.get("sso");
@@ -18,6 +19,11 @@ function SellerSsoCallbackContent() {
       queueMicrotask(() => setError("This sign-in link is missing or invalid."));
       return;
     }
+
+    // React Strict Mode re-runs effects in development; a one-time SSO code
+    // must only be exchanged once.
+    if (exchangeStartedRef.current) return;
+    exchangeStartedRef.current = true;
 
     // Remove the short-lived grant from the address bar before exchanging it.
     window.history.replaceState(null, "", window.location.pathname);

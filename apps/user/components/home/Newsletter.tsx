@@ -1,10 +1,11 @@
 'use client';
 
 import { Send } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useId, useState } from 'react';
 import { useSubscribeNewsletterMutation } from '@/store/api/publicApi';
 
 export default function Newsletter() {
+  const emailInputId = useId();
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [subscribe, { isLoading }] = useSubscribeNewsletterMutation();
@@ -32,9 +33,9 @@ export default function Newsletter() {
         <h2 className="mt-2 text-2xl font-bold text-[var(--bhn-text-on-brand)] sm:text-3xl" style={{ fontFamily: 'var(--bhn-font-display)' }}>Get deals & event ideas</h2>
         <p className="mx-auto mt-3 max-w-md text-sm text-[color-mix(in_srgb,var(--bhn-text-on-brand)_60%,transparent)]">Subscribe for exclusive offers, trending collections and event planning tips.</p>
         <form onSubmit={handleSubmit} className="mx-auto mt-6 flex max-w-md gap-2">
-          <label htmlFor="newsletter-email" className="sr-only">Email address</label>
+          <label htmlFor={emailInputId} className="sr-only">Email address</label>
           <input
-            id="newsletter-email"
+            id={emailInputId}
             required
             type="email"
             autoComplete="email"

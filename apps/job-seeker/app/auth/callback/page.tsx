@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { setJobPortalSession } from "@/lib/session";
 import { SsoLoadingScreen } from "@bandhan/ui";
@@ -14,6 +14,7 @@ export default function JobSsoCallbackPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const exchangeStartedRef = useRef(false);
 
   useEffect(() => {
     const code = searchParams.get("sso");
@@ -22,6 +23,11 @@ export default function JobSsoCallbackPage() {
       setError("This sign-in link is missing or invalid.");
       return;
     }
+
+    // React Strict Mode re-runs effects in development; a one-time SSO code
+    // must only be exchanged once.
+    if (exchangeStartedRef.current) return;
+    exchangeStartedRef.current = true;
 
     window.history.replaceState(null, "", window.location.pathname);
     fetch(`${apiUrl()}/auth/sso/exchange`, {
@@ -37,5 +43,5 @@ export default function JobSsoCallbackPage() {
   }, [router, searchParams]);
 
   if (!error) return <SsoLoadingScreen portalName="your careers portal" />;
-  return <main className="flex min-h-screen items-center justify-center bg-[#FEF1E7] p-6 text-center text-[#2D1F16]"><p>{error}</p></main>;
+  return <main className="flex min-h-screen items-center justify-center bg-[var(--bhn-bg)] p-6 text-center text-[var(--bhn-text)]"><p>{error}</p></main>;
 }

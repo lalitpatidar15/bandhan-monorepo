@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SsoLoadingScreen } from "@bandhan/ui";
 import { centralLoginUrl, setAcademySession, type AcademyRole } from "@/lib/session";
@@ -19,6 +19,7 @@ function StudentSsoCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const exchangeStartedRef = useRef(false);
 
   useEffect(() => {
     const code = searchParams.get("sso");
@@ -32,6 +33,11 @@ function StudentSsoCallbackContent() {
       return;
     }
 
+    // React Strict Mode re-runs effects in development; a one-time SSO code
+    // must only be exchanged once.
+    if (exchangeStartedRef.current) return;
+    exchangeStartedRef.current = true;
+
     window.history.replaceState(null, "", window.location.pathname);
 
     const applySession = (token: string, userName: string, userId?: string) => {
@@ -39,7 +45,7 @@ function StudentSsoCallbackContent() {
       localStorage.setItem("user", JSON.stringify({ role, fullName: userName }));
       if (role === "student" && userId) localStorage.setItem("studentId", userId);
       if (role === "instructor") localStorage.setItem("instructor", "true");
-      router.replace(role === "instructor" ? "/instructor/dashboard" : "/student/dashboard");
+      router.replace(role === "instructor" ? "/instructor/dashboard" : "/student/courses");
     };
 
     if (fragmentToken) {
