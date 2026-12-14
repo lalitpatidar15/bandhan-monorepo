@@ -90,13 +90,14 @@ export function PortalSidebar({
       {/* Logo */}
       <div className="flex min-h-[72px] items-center gap-3 border-b border-[var(--bhn-border)] px-5 py-4">
         {logo || (
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-extrabold text-white shadow-sm" style={{ background: 'var(--bhn-brand-700)' }}>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl text-sm font-extrabold text-[var(--bhn-text-on-brand)] shadow-sm" style={{ background: 'linear-gradient(180deg, var(--bhn-brand-600), var(--bhn-brand-800))' }}>
             B
           </span>
         )}
-        {portalName && (
-          <span className="hidden font-[var(--bhn-font-display)] text-sm font-bold tracking-tight text-[var(--bhn-text)] md:block">{portalName}</span>
-        )}
+        <div className="min-w-0">
+          <p className="truncate font-[var(--bhn-font-display)] text-base font-bold leading-none tracking-tight text-[var(--bhn-text)]">Bandhan</p>
+          {portalName && <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--bhn-text-soft)]">{portalName}</p>}
+        </div>
       </div>
 
       {/* Actions */}
@@ -124,8 +125,8 @@ export function PortalSidebar({
                     <button
                       type="button"
                       onClick={() => toggleSection(item.label)}
-                      className={`relative flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                        active ? 'bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-700)] before:absolute before:bottom-2 before:left-0 before:top-2 before:w-0.5 before:rounded-full before:bg-[var(--bhn-brand-600)]' : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-neutral-100)] hover:text-[var(--bhn-text)]'
+                      className={`relative flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                        active ? 'bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-800)] shadow-[inset_3px_0_0_var(--bhn-brand-600)]' : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-surface-2)] hover:text-[var(--bhn-text)]'
                       }`}
                     >
                       {item.icon && <span className="shrink-0">{item.icon}</span>}
@@ -167,10 +168,10 @@ export function PortalSidebar({
                   key={item.label}
                   href={onNavigate ? undefined : item.href}
                   onClick={onNavigate && item.href ? () => handleNavClick(item.href!) : undefined}
-                  className={`relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  className={`relative flex min-h-10 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                     active
-                      ? 'bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-700)] before:absolute before:bottom-2 before:left-0 before:top-2 before:w-0.5 before:rounded-full before:bg-[var(--bhn-brand-600)]'
-                      : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-neutral-100)] hover:text-[var(--bhn-text)]'
+                      ? 'bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-800)] shadow-[inset_3px_0_0_var(--bhn-brand-600)]'
+                      : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-surface-2)] hover:text-[var(--bhn-text)]'
                   }`}
                 >
                   {item.icon && <span className="shrink-0">{item.icon}</span>}

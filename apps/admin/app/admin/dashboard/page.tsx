@@ -180,9 +180,9 @@ export default function AdminDashboardPage() {
         onMobileClose={() => setMobileNavOpen(false)}
       />
 
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto bg-[var(--bhn-bg)]">
         <AdminHeader title={pageTitle} onMenuClick={() => setMobileNavOpen(true)} />
-        <div className="min-h-full p-4 sm:p-5 lg:p-6">
+        <div className="mx-auto min-h-full w-full max-w-[1680px] p-4 sm:p-6 lg:p-8 bhn-page-enter">
           {renderPage()}
         </div>
       </main>

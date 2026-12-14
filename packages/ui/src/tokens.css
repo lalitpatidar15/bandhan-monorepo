@@ -44,15 +44,15 @@
   --bhn-info-600: #2563eb;
   --bhn-info-700: #1d4ed8;
 
-  --bhn-bg: #faf7f1;
+  --bhn-bg: #f8f6f2;
   --bhn-surface: #ffffff;
-  --bhn-surface-2: #f7f2ea;
-  --bhn-surface-3: #eee6db;
-  --bhn-surface-glass: rgba(255, 255, 255, 0.88);
-  --bhn-border: #e5ddd2;
-  --bhn-border-strong: #cbc0b1;
-  --bhn-border-focus: rgba(161, 98, 7, 0.38);
-  --bhn-overlay: rgba(28, 25, 23, 0.48);
+  --bhn-surface-2: #fbf9f6;
+  --bhn-surface-3: #f2ede6;
+  --bhn-surface-glass: rgba(255, 255, 255, 0.92);
+  --bhn-border: #e8e2da;
+  --bhn-border-strong: #d6cdc1;
+  --bhn-border-focus: rgba(161, 98, 7, 0.28);
+  --bhn-overlay: rgba(28, 25, 23, 0.46);
 
   --bhn-text: #231d18;
   --bhn-text-muted: #57534e;

@@ -15,13 +15,13 @@ export function Sidebar({ active = "Jobs" }) {
   const normalizedActive = active?.toLowerCase().trim();
 
   return (
-    <aside className="sticky top-6 h-fit w-full overflow-hidden rounded-xl border border-[var(--bhn-border)] bg-[var(--bhn-surface)] shadow-[0_5px_18px_rgba(42,28,22,.04)] lg:w-64">
+    <aside className="sticky top-6 h-fit w-full overflow-hidden rounded-2xl border border-[var(--bhn-border)] bg-[var(--bhn-surface)] shadow-[var(--bhn-shadow-xs)] lg:w-64">
       <div className="flex min-h-[72px] items-center justify-between border-b border-[var(--bhn-border)] px-4 py-4">
         <Image src="/Group1.png" alt="Bandhan Careers" width={433} height={96} className="h-8 w-auto rounded-lg bg-[var(--bhn-neutral-950)] px-2 py-1.5" />
-        <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--bhn-brand-600)]">Careers</span>
+        <span className="rounded-full bg-[var(--bhn-brand-50)] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bhn-brand-700)]">Careers</span>
       </div>
 
-      <p className="mb-2 px-5 pt-5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--bhn-text-muted)]">Job seeker</p>
+      <p className="mb-2 px-5 pt-5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--bhn-text-soft)]">Job seeker</p>
 
       <nav className="space-y-1 px-3 pb-5">
         {items.map((item) => {
@@ -32,9 +32,9 @@ export function Sidebar({ active = "Jobs" }) {
             <Link
               key={item.label}
               href={item.href}
-              className={`relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+              className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                 isActive
-                  ? "bhn-btn-primary"
+                  ? "bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-800)] shadow-[inset_3px_0_0_var(--bhn-brand-600)]"
                   : "text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-surface-2)] hover:text-[var(--bhn-text)]"
               }`}
             >

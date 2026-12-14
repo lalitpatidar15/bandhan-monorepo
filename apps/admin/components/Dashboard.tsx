@@ -65,13 +65,13 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   ];
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        subtitle="Welcome to Bandhan Admin Control Center"
+        subtitle="Overview of marketplace, learning, careers, and operations performance."
       />
 
-      <div className="mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {statCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -94,10 +94,10 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {quickActions.map((action) => {
             const Icon = action.icon;
-            return <button key={action.title} type="button" onClick={() => onNavigate(action.page)} className="group rounded-xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md" style={{ borderColor: 'var(--bhn-border)', background: 'var(--bhn-surface)' }}>
-              <div className="mb-3 flex items-center justify-between"><span className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ background: 'var(--bhn-brand-50)', color: 'var(--bhn-brand-700)' }}><Icon size={18} /></span><ArrowRight size={17} className="transition group-hover:translate-x-0.5" style={{ color: 'var(--bhn-text-muted)' }} /></div>
-              <h3 className="font-semibold" style={{ color: 'var(--bhn-text)' }}>{action.title}</h3>
-              <p className="mt-1 text-sm" style={{ color: 'var(--bhn-text-muted)' }}>{action.description}</p>
+            return <button key={action.title} type="button" onClick={() => onNavigate(action.page)} className="group rounded-2xl border p-5 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-[var(--bhn-shadow-sm)] cursor-pointer" style={{ borderColor: 'var(--bhn-border)', background: 'var(--bhn-surface)' }}>
+              <div className="mb-4 flex items-center justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: 'var(--bhn-brand-50)', color: 'var(--bhn-brand-700)' }}><Icon size={18} /></span><ArrowRight size={17} className="transition group-hover:translate-x-0.5" style={{ color: 'var(--bhn-text-soft)' }} /></div>
+              <h3 className="font-semibold text-[var(--bhn-text)]">{action.title}</h3>
+              <p className="mt-1.5 text-sm leading-6 text-[var(--bhn-text-muted)]">{action.description}</p>
             </button>;
           })}
         </div>

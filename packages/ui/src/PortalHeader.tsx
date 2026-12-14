@@ -93,15 +93,12 @@ export function PortalHeader({
   return (
     <header
       className={`${sticky ? 'sticky top-0 z-40' : 'relative z-40'} border-b backdrop-blur-md transition-all duration-300 ${
-        scrolled ? 'shadow-[0_8px_24px_rgba(40,28,22,0.06)]' : ''
+        scrolled ? 'shadow-[var(--bhn-shadow-sm)]' : ''
       }`}
-      style={{
-        background: 'rgba(255,255,255,0.96)',
-        borderColor: 'var(--bhn-border)',
-      }}
+      style={{ borderColor: scrolled ? 'var(--bhn-border-strong)' : 'var(--bhn-border)', background: scrolled ? 'color-mix(in srgb, var(--bhn-surface) 96%, transparent)' : 'color-mix(in srgb, var(--bhn-surface) 92%, transparent)' }}
     >
       {/* Main row */}
-      <div className="mx-auto flex min-h-[68px] max-w-[1520px] items-center justify-between gap-4 px-5 py-2.5 sm:px-7 lg:px-10">
+      <div className="mx-auto flex min-h-[72px] max-w-[1520px] items-center justify-between gap-4 px-5 py-2.5 sm:px-7 lg:px-10">
         {/* Logo */}
         <button
           type="button"
