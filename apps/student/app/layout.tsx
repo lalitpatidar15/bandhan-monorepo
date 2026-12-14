@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, Manrope } from "next/font/google";
+import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "@bandhan/ui/styles.css";
 import "./globals.css";
 import ReduxProvider from "@/app/redux/provider";
@@ -12,9 +12,11 @@ const manrope = Manrope({
   subsets: ["latin"],
 });
 
-const spaceGrotesk = Space_Grotesk({
+const cormorant = Cormorant_Garamond({
+  weight: ["400", "500", "600", "700"],
   variable: "--bhn-font-display",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -30,7 +32,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${manrope.variable} ${spaceGrotesk.variable} h-full antialiased`}
+      className={`${manrope.variable} ${cormorant.variable} h-full antialiased`}
     >
       <body
         className="min-h-full flex flex-col bg-[var(--bhn-bg)] text-[var(--bhn-text)] font-[var(--bhn-font-sans)]"

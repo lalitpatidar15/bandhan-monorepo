@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Briefcase,
+  Bell,
   CheckCheck,
   CreditCard,
   FileText,
@@ -50,11 +51,13 @@ const typeIcon: Record<string, ReactNode> = {
   message: <MessageCircle size={16} />,
   job: <Briefcase size={16} />,
   payment: <CreditCard size={16} />,
-  system: <span className="text-base leading-none">🔔</span>,
+  system: <Bell size={16} />,
 };
 
 function iconFor(notification: NotificationItem): ReactNode {
-  if (notification.icon) return <span className="text-base leading-none">{notification.icon}</span>;
+  if (notification.icon) {
+    return <span className="text-base leading-none">{notification.icon}</span>;
+  }
   return typeIcon[notification.type ?? ""] ?? typeIcon.system;
 }
 

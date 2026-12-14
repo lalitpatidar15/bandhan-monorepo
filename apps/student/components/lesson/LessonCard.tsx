@@ -101,7 +101,10 @@ export default function LessonCard({
           <p className="text-sm text-gray-600 truncate mt-1">{lesson.description}</p>
         )}
         {lesson.pdfFileName && (
-          <p className="text-sm text-gray-600 mt-1">📄 {lesson.pdfFileName}</p>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-gray-600">
+            <FileText aria-hidden="true" className="h-4 w-4 shrink-0" />
+            {lesson.pdfFileName}
+          </p>
         )}
       </div>
 

@@ -1,17 +1,16 @@
 :root {
-  /* Light, minimalist storefront palette.
-     Ink text on cloud-white surfaces, with one restrained indigo accent. */
-  --bhn-brand-50: #f5f7ff;
-  --bhn-brand-100: #e9edff;
-  --bhn-brand-200: #d6ddff;
-  --bhn-brand-300: #b6c3ff;
-  --bhn-brand-400: #93a5f7;
-  --bhn-brand-500: #6479e8;
-  --bhn-brand-600: #4f63cf;
-  --bhn-brand-700: #3e4faa;
-  --bhn-brand-800: #344187;
-  --bhn-brand-900: #2c376e;
-  --bhn-brand-950: #1b2145;
+  /* Warm ivory, espresso and antique gold for a cohesive premium event brand. */
+  --bhn-brand-50: #fbf5ea;
+  --bhn-brand-100: #f4e7ce;
+  --bhn-brand-200: #e9d1a5;
+  --bhn-brand-300: #d8b878;
+  --bhn-brand-400: #c69c4b;
+  --bhn-brand-500: #a16207;
+  --bhn-brand-600: #805a24;
+  --bhn-brand-700: #6b4712;
+  --bhn-brand-800: #52360f;
+  --bhn-brand-900: #372719;
+  --bhn-brand-950: #1c1917;
 
   --bhn-neutral-50: #fafafa;
   --bhn-neutral-100: #f4f4f5;
@@ -45,19 +44,19 @@
   --bhn-info-600: #2563eb;
   --bhn-info-700: #1d4ed8;
 
-  --bhn-bg: #fafaf9;
+  --bhn-bg: #faf7f1;
   --bhn-surface: #ffffff;
-  --bhn-surface-2: #f7f7f6;
-  --bhn-surface-3: #f0f0ee;
-  --bhn-surface-glass: rgba(255, 255, 255, 0.78);
-  --bhn-border: #e7e7e4;
-  --bhn-border-strong: #d9d9d4;
-  --bhn-border-focus: rgba(100, 121, 232, 0.38);
-  --bhn-overlay: rgba(28, 29, 33, 0.45);
+  --bhn-surface-2: #f7f2ea;
+  --bhn-surface-3: #eee6db;
+  --bhn-surface-glass: rgba(255, 255, 255, 0.88);
+  --bhn-border: #e5ddd2;
+  --bhn-border-strong: #cbc0b1;
+  --bhn-border-focus: rgba(161, 98, 7, 0.38);
+  --bhn-overlay: rgba(28, 25, 23, 0.48);
 
-  --bhn-text: #1c1d21;
-  --bhn-text-muted: #666a73;
-  --bhn-text-soft: #6d717a;
+  --bhn-text: #231d18;
+  --bhn-text-muted: #57534e;
+  --bhn-text-soft: #71675f;
   --bhn-text-on-brand: #ffffff;
   --bhn-text-on-brand-15: rgba(255, 255, 255, 0.15);
   --bhn-text-on-brand-20: rgba(255, 255, 255, 0.2);
@@ -65,10 +64,10 @@
   --bhn-text-on-brand-40: rgba(255, 255, 255, 0.4);
   --bhn-text-on-brand-75: rgba(255, 255, 255, 0.75);
 
-  --bhn-radius-sm: 6px;
-  --bhn-radius: 10px;
-  --bhn-radius-lg: 14px;
-  --bhn-radius-xl: 20px;
+  --bhn-radius-sm: 8px;
+  --bhn-radius: 12px;
+  --bhn-radius-lg: 16px;
+  --bhn-radius-xl: 24px;
   --bhn-radius-full: 9999px;
 
   --bhn-space-1: 0.25rem;
@@ -91,7 +90,7 @@
   --bhn-header-height: 4.5rem;
 
   --bhn-font-sans: "Manrope", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --bhn-font-display: "Space Grotesk", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bhn-font-display: "Cormorant Garamond", Georgia, serif;
 
   --bhn-text-xs: 0.75rem;
   --bhn-text-xs-lh: 1.25rem;
@@ -112,14 +111,14 @@
   --bhn-text-5xl: 3rem;
   --bhn-text-5xl-lh: 3.5rem;
 
-  --bhn-shadow-xs: 0 1px 2px rgba(20, 22, 30, 0.04);
-  --bhn-shadow-sm: 0 1px 2px rgba(20, 22, 30, 0.05), 0 4px 12px rgba(20, 22, 30, 0.03);
-  --bhn-shadow: 0 8px 24px rgba(20, 22, 30, 0.06);
-  --bhn-shadow-md: 0 14px 34px rgba(20, 22, 30, 0.08);
-  --bhn-shadow-lg: 0 24px 52px rgba(20, 22, 30, 0.1);
-  --bhn-shadow-xl: 0 25px 50px -12px rgba(20, 22, 30, 0.16);
-  --bhn-shadow-glow: 0 0 0 1px rgba(100, 121, 232, 0.12), 0 8px 25px -4px rgba(100, 121, 232, 0.18);
-  --bhn-shadow-focus: 0 0 0 3px rgba(100, 121, 232, 0.2), 0 0 0 1px rgba(100, 121, 232, 0.4);
+  --bhn-shadow-xs: 0 1px 2px rgba(44, 32, 21, 0.04);
+  --bhn-shadow-sm: 0 1px 2px rgba(44, 32, 21, 0.05), 0 5px 16px rgba(44, 32, 21, 0.04);
+  --bhn-shadow: 0 8px 24px rgba(44, 32, 21, 0.07);
+  --bhn-shadow-md: 0 14px 34px rgba(44, 32, 21, 0.09);
+  --bhn-shadow-lg: 0 24px 52px rgba(44, 32, 21, 0.12);
+  --bhn-shadow-xl: 0 25px 50px -12px rgba(44, 32, 21, 0.18);
+  --bhn-shadow-glow: 0 0 0 1px rgba(161, 98, 7, 0.12), 0 8px 25px -4px rgba(161, 98, 7, 0.2);
+  --bhn-shadow-focus: 0 0 0 3px rgba(161, 98, 7, 0.22), 0 0 0 1px rgba(128, 90, 36, 0.42);
 
   --bhn-transition-fast: 120ms cubic-bezier(0.25, 0.6, 0.3, 1);
   --bhn-transition: 180ms cubic-bezier(0.25, 0.6, 0.3, 1);

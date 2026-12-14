@@ -2,6 +2,7 @@
 
 import Sidebar from "@/components/Sidebar";
 import Image from "next/image";
+import { Bell, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { apiGet, apiPost } from "@/lib/api";
@@ -240,9 +241,7 @@ export default function ReviewsRatingsPage() {
             {/* SEARCH */}
             <div className="relative w-full lg:w-[360px]">
 
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--bhn-text-muted)] text-sm">
-                🔍
-              </span>
+              <Search aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--bhn-text-muted)]" size={18} />
 
               <input
                 type="text"
@@ -288,7 +287,7 @@ export default function ReviewsRatingsPage() {
                   transition
                 "
               >
-                🔔
+                <Bell aria-hidden="true" size={18} />
               </button>
 
               {/* PROFILE */}

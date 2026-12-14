@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Search } from "lucide-react";
 import Sidebar from "../../../components/Sidebar";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -91,9 +92,7 @@ export default function CommissionPage() {
             {/* SEARCH */}
             <div className="relative w-full lg:w-[420px]">
 
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--bhn-text-soft)] text-sm">
-                🔍
-              </span>
+              <Search aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--bhn-text-soft)]" size={18} />
 
               <input
                 placeholder="Search orders, invoices..."

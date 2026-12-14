@@ -1,7 +1,7 @@
 import "@bandhan/ui/styles.css";
 import "./globals.css";
 import type { Metadata } from "next";
-import { Space_Grotesk, Manrope } from "next/font/google";
+import { Cormorant_Garamond, Manrope } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import RouteGuard from "@/components/auth/RouteGuard";
 
@@ -11,7 +11,8 @@ const manrope = Manrope({
   display: "swap",
 });
 
-const spaceGrotesk = Space_Grotesk({
+const cormorant = Cormorant_Garamond({
+  weight: ["400", "500", "600", "700"],
   variable: "--bhn-font-display",
   subsets: ["latin"],
   display: "swap",
@@ -28,7 +29,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${manrope.variable} ${spaceGrotesk.variable} h-full antialiased`}>
+    <html lang="en" className={`${manrope.variable} ${cormorant.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-[var(--bhn-bg)] text-[var(--bhn-text)] font-[var(--bhn-font-sans)]" suppressHydrationWarning>
         <RouteGuard>{children}</RouteGuard>
         <Toaster position="top-right" />

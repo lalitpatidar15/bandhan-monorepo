@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Space_Grotesk, Manrope } from 'next/font/google';
+import { Cormorant_Garamond, Manrope } from 'next/font/google';
 import '@bandhan/ui/styles.css';
 import './globals.css';
 import Providers from './providers';
@@ -10,9 +10,11 @@ const manrope = Manrope({
   variable: '--bhn-font-sans',
 });
 
-const spaceGrotesk = Space_Grotesk({
+const cormorant = Cormorant_Garamond({
+  weight: ['400', '500', '600', '700'],
   subsets: ['latin'],
   variable: '--bhn-font-display',
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
@@ -26,8 +28,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${manrope.variable} ${spaceGrotesk.variable}`}>
-      <body className={`${manrope.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${manrope.variable} ${cormorant.variable}`}>
+      <body className={`${manrope.variable} ${cormorant.variable}`} suppressHydrationWarning>
         <Providers>{children}</Providers>
         <Toaster position="top-right" />
       </body>

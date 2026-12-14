@@ -6,6 +6,7 @@ import { Footer } from "@/components/ui/Footer";
 import { Card } from "@/components/ui/card";
 import { Button } from "@bandhan/ui";
 import { useGetJobSeekerDashboardQuery } from "../redux/services/JobsApi";
+import { Bell, BriefcaseBusiness, FileText, Mail, Search, UserRound } from "lucide-react";
 
 function formatDate(value?: string) {
   if (!value) return "Recently applied";
@@ -83,7 +84,7 @@ export default function DashboardPage() {
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
               
               <div>
-                <h1 className="text-lg sm:text-base font-semibold">
+                <h1 className="text-2xl font-semibold">
                   Welcome back, {welcomeName}!
                 </h1>
 
@@ -111,18 +112,18 @@ export default function DashboardPage() {
           {/* STATS */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {[
-              ["Applications", summary?.applications ?? 0, "📄"],
-              ["Messages", summary?.messages ?? 0, "✉️"],
-              ["Notifications", summary?.notifications ?? 0, "🔔"],
-              ["Saved Jobs", summary?.savedJobs ?? 0, "💼"],
-            ].map(([label, value, icon]) => (
+              { label: "Applications", value: summary?.applications ?? 0, Icon: FileText },
+              { label: "Messages", value: summary?.messages ?? 0, Icon: Mail },
+              { label: "Notifications", value: summary?.notifications ?? 0, Icon: Bell },
+              { label: "Saved Jobs", value: summary?.savedJobs ?? 0, Icon: BriefcaseBusiness },
+            ].map(({ label, value, Icon }) => (
               <Card
                 key={label}
                 className="rounded-xl border border-[var(--bhn-border)] bg-[var(--bhn-surface)] p-5"
               >
                 <div className="flex items-center gap-4">
                   <div className="h-10 w-10 flex items-center justify-center rounded-lg bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-600)] shrink-0">
-                    {icon}
+                    <Icon size={20} aria-hidden="true" />
                   </div>
 
                   <div>
@@ -297,7 +298,7 @@ export default function DashboardPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Link href="/Jobseeker/jobs">
                   <div className="p-4 rounded-xl border-2 border-[var(--bhn-border)] bg-[var(--bhn-brand-50)] hover:bg-[var(--bhn-brand-100)] hover:border-[var(--bhn-brand-400)] transition-all cursor-pointer h-full flex items-center gap-3">
-                    <span className="text-2xl">🔍</span>
+                    <Search className="h-5 w-5 shrink-0 text-[var(--bhn-brand-700)]" aria-hidden="true" />
                     <div>
                       <p className="font-semibold text-[var(--bhn-text)]">Search Jobs</p>
                       <p className="text-xs text-[var(--bhn-text-muted)]">Browse opportunities</p>
@@ -307,7 +308,7 @@ export default function DashboardPage() {
 
                 <Link href="/Jobseeker/resume">
                   <div className="p-4 rounded-xl border-2 border-[var(--bhn-border)] bg-[var(--bhn-brand-50)] hover:bg-[var(--bhn-brand-100)] hover:border-[var(--bhn-brand-400)] transition-all cursor-pointer h-full flex items-center gap-3">
-                    <span className="text-2xl">📄</span>
+                    <FileText className="h-5 w-5 shrink-0 text-[var(--bhn-brand-700)]" aria-hidden="true" />
                     <div>
                       <p className="font-semibold text-[var(--bhn-text)]">Update Resume</p>
                       <p className="text-xs text-[var(--bhn-text-muted)]">Manage your resume</p>
@@ -317,7 +318,7 @@ export default function DashboardPage() {
 
                 <Link href="/Jobseeker/profile">
                   <div className="p-4 rounded-xl border-2 border-[var(--bhn-border)] bg-[var(--bhn-brand-50)] hover:bg-[var(--bhn-brand-100)] hover:border-[var(--bhn-brand-400)] transition-all cursor-pointer h-full flex items-center gap-3">
-                    <span className="text-2xl">👤</span>
+                    <UserRound className="h-5 w-5 shrink-0 text-[var(--bhn-brand-700)]" aria-hidden="true" />
                     <div>
                       <p className="font-semibold text-[var(--bhn-text)]">Edit Profile</p>
                       <p className="text-xs text-[var(--bhn-text-muted)]">Update your info</p>
@@ -327,7 +328,7 @@ export default function DashboardPage() {
 
                 <Link href="/Jobseeker/messages">
                   <div className="p-4 rounded-xl border-2 border-[var(--bhn-border)] bg-[var(--bhn-brand-50)] hover:bg-[var(--bhn-brand-100)] hover:border-[var(--bhn-brand-400)] transition-all cursor-pointer h-full flex items-center gap-3">
-                    <span className="text-2xl">✉️</span>
+                    <Mail className="h-5 w-5 shrink-0 text-[var(--bhn-brand-700)]" aria-hidden="true" />
                     <div>
                       <p className="font-semibold text-[var(--bhn-text)]">Messages</p>
                       <p className="text-xs text-[var(--bhn-text-muted)]">Chat with recruiters</p>

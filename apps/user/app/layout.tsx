@@ -1,7 +1,7 @@
 import "@bandhan/ui/styles.css";
 import "./globals.css";
 import type { Metadata } from "next";
-import { Space_Grotesk, Manrope } from "next/font/google";
+import { Cormorant_Garamond, Manrope } from "next/font/google";
 import AppShellClient from "@/components/AppShellClient";
 
 const manrope = Manrope({
@@ -10,7 +10,8 @@ const manrope = Manrope({
   display: "swap",
 });
 
-const spaceGrotesk = Space_Grotesk({
+const cormorant = Cormorant_Garamond({
+  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--bhn-font-display",
   display: "swap",
@@ -28,7 +29,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body suppressHydrationWarning className={`${manrope.variable} ${spaceGrotesk.variable}`}>
+      <body suppressHydrationWarning className={`${manrope.variable} ${cormorant.variable}`}>
         <AppShellClient>{children}</AppShellClient>
       </body>
     </html>

@@ -2,6 +2,7 @@
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { FileText, MessageCircle } from "lucide-react";
 import StudentHeader from "@/components/common/StudentHeader";
 import { useGetCoursePlayerQuery, useCompleteLessonMutation } from "@/app/redux/services/courseApi";
 
@@ -388,7 +389,7 @@ function CoursePlayerContent() {
 
                             {activeTab === "notes" && (
                                 <div className="text-sm text-gray-600 flex flex-col items-center justify-center py-8">
-                                    <span className="text-3xl mb-2">📝</span>
+                                    <FileText aria-hidden="true" className="mb-2 h-8 w-8 text-[var(--bhn-brand-600)]" />
                                     <p className="font-medium text-gray-500">Notes feature coming soon</p>
                                     <p className="text-xs text-gray-400 mt-1">You will be able to add and save notes for each lesson.</p>
                                 </div>
@@ -396,7 +397,7 @@ function CoursePlayerContent() {
 
                             {activeTab === "discussion" && (
                                 <div className="text-sm text-gray-600 flex flex-col items-center justify-center py-8">
-                                    <span className="text-3xl mb-2">💬</span>
+                                    <MessageCircle aria-hidden="true" className="mb-2 h-8 w-8 text-[var(--bhn-brand-600)]" />
                                     <p className="font-medium text-gray-500">Discussion feature coming soon</p>
                                     <p className="text-xs text-gray-400 mt-1">Ask questions and discuss with fellow learners.</p>
                                 </div>

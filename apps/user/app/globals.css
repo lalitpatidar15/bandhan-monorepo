@@ -137,9 +137,9 @@ a {
   gap: .5rem;
   margin: 0;
   padding: .45rem .75rem;
-  border: 1px solid var(--bhn-brand-200);
+  border: 1px solid rgba(255,255,255,.58);
   border-radius: var(--bhn-radius-full);
-  color: var(--bhn-text-soft);
+  color: #fff;
   background: rgba(30,15,9,.38);
   backdrop-filter: blur(10px);
   font-size: .75rem;
@@ -149,13 +149,13 @@ a {
 }
 .bhn-home-hero h1 {
   margin: 1.25rem 0 0;
-  color: var(--bhn-text-soft);
+  color: #fff;
   font-size: clamp(2.75rem, 5vw, 4.5rem);
   font-weight: 700;
   letter-spacing: -.045em;
   line-height: 1.02;
 }
-.bhn-home-hero h1 em { color: var(--bhn-brand-200); font-style: normal; font-weight: 600; }
+.bhn-home-hero h1 em { color: #f1d392; font-style: normal; font-weight: 600; }
 .bhn-home-lead {
   max-width: 650px;
   margin: 1.75rem 0 0;
@@ -178,10 +178,10 @@ a {
 }
 .bhn-home-primary { color: var(--bhn-brand-950); background: var(--bhn-surface-2); box-shadow: var(--bhn-shadow-md); }
 .bhn-home-primary:hover { background: var(--bhn-brand-50); box-shadow: var(--bhn-shadow-lg); transform: translateY(-1px); }
-.bhn-home-secondary { color: var(--bhn-text-soft); border: 1px solid rgba(255,255,255,.55); background: rgba(30,15,9,.35); backdrop-filter: blur(10px); }
+.bhn-home-secondary { color: #fff; border: 1px solid rgba(255,255,255,.65); background: rgba(30,15,9,.5); backdrop-filter: blur(10px); }
 .bhn-home-secondary:hover { border-color: var(--bhn-border); background: rgba(30,15,9,.62); }
 .bhn-home-discovery { display: flex; flex-wrap: wrap; gap: .6rem .75rem; margin-top: 1.75rem; color: rgba(255,255,255,.72); font-size: .875rem; }
-.bhn-home-discovery a { padding-bottom: .1rem; border-bottom: 1px solid rgba(255,255,255,.45); color: var(--bhn-text-soft); font-weight: 700; }
+.bhn-home-discovery a { padding-bottom: .1rem; border-bottom: 1px solid rgba(255,255,255,.55); color: #fff; font-weight: 700; }
 .bhn-home-discovery a:hover { border-color: var(--bhn-border); }
 .bhn-home-journey-wrap { padding-bottom: clamp(2.5rem, 5vw, 4.5rem); }
 @media (max-width: 560px) {

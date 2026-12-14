@@ -24,7 +24,7 @@
     --admin-table-cell-text: var(--bhn-text);
     --admin-table-hover: var(--bhn-surface-2);
     --admin-scrollbar-thumb: var(--bhn-text-soft);
-    --admin-card-muted-bg: var(--bhn-text-soft);
+    --admin-card-muted-bg: var(--bhn-surface-2);
     --admin-badge-active-bg: var(--bhn-success-50);
     --admin-badge-active-text: var(--bhn-success-700);
     --admin-badge-inactive-bg: var(--bhn-error-50);
@@ -119,7 +119,7 @@
 
   .admin-input:focus {
     border-color: var(--bhn-text);
-    box-shadow: 0 0 0 3px rgba(139, 58, 40, 0.14);
+    box-shadow: 0 0 0 3px rgba(161, 98, 7, 0.18);
   }
 
   .admin-select {
@@ -135,7 +135,7 @@
 
   .admin-select:hover:not(:disabled) {
     border-color: var(--bhn-text);
-    box-shadow: 0 6px 16px rgba(139, 58, 40, 0.1);
+    box-shadow: 0 6px 16px rgba(128, 90, 36, 0.12);
   }
 
   .admin-select:disabled {
@@ -167,9 +167,9 @@
 
   .admin-btn-primary {
     background: var(--bhn-brand-600);
-    color: var(--bhn-text-soft);
+    color: var(--bhn-text-on-brand);
   }
-  .admin-btn-primary:hover { background: var(--bhn-brand-600); }
+  .admin-btn-primary:hover { background: var(--bhn-brand-700); }
   @media (prefers-color-scheme: dark) {
     .admin-btn-primary { background: var(--bhn-brand-600); }
     .admin-btn-primary:hover { background: var(--bhn-brand-600); }
@@ -184,7 +184,7 @@
 
   .admin-btn-danger {
     background: var(--bhn-error-500);
-    color: var(--bhn-text-soft);
+    color: var(--bhn-text-on-brand);
   }
   .admin-btn-danger:hover { background: var(--bhn-error-600); }
   @media (prefers-color-scheme: dark) {
@@ -194,7 +194,7 @@
 
   .admin-btn-success {
     background: var(--bhn-success-500);
-    color: var(--bhn-text-soft);
+    color: var(--bhn-text-on-brand);
   }
   .admin-btn-success:hover { background: var(--bhn-success-600); }
   @media (prefers-color-scheme: dark) {

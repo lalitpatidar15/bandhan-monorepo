@@ -51,13 +51,13 @@ export default function AdminLoginPage() {
   return (
     <div
       className="flex min-h-screen items-center justify-center px-4"
-      style={{ background: 'linear-gradient(160deg, var(--bhn-bg) 0%, var(--bhn-brand-100) 120%)' }}
+      style={{ background: 'radial-gradient(ellipse at 50% 14%, var(--bhn-brand-100), transparent 48%), var(--bhn-bg)' }}
     >
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center text-center">
           <Logo size="lg" />
 
-          <h1 className="mt-4 text-2xl font-bold" style={{ color: 'var(--bhn-text)', fontFamily: 'var(--bhn-font-display)' }}>
+          <h1 className="mt-4 text-3xl font-semibold" style={{ color: 'var(--bhn-text)', fontFamily: 'var(--bhn-font-display)' }}>
             Admin Panel
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--bhn-text-muted)' }}>

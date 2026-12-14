@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CareersHeader } from "@/components/CareersHeader";
 import { Footer } from "@/components/ui/Footer";
-import { Bell, CheckCheck, Trash2, Loader2 } from "lucide-react";
+import { Bell, BriefcaseBusiness, CheckCheck, FileText, Loader2, MessageCircle, Trash2, type LucideIcon } from "lucide-react";
 import {
   useGetNotificationsQuery,
   useGetUnreadCountQuery,
@@ -12,11 +12,11 @@ import {
   useDeleteNotificationMutation,
 } from "../redux/services/JobApi";
 
-const typeIcons: Record<string, string> = {
-  application: "📋",
-  message: "💬",
-  job: "💼",
-  system: "🔔",
+const typeIcons: Record<string, LucideIcon> = {
+  application: FileText,
+  message: MessageCircle,
+  job: BriefcaseBusiness,
+  system: Bell,
 };
 
 const formatTime = (dateString: string) => {
@@ -104,15 +104,21 @@ export default function NotificationsPage() {
               </div>
             ) : (
               <div className="divide-y divide-[#F0E4DC] dark:divide-[#374151]">
-                {notifications.map((notification) => (
+                {notifications.map((notification) => {
+                  const Icon = typeIcons[notification.type ?? ""] || Bell;
+                  return (
                   <div
                     key={notification._id}
                     className={`flex items-start gap-3 p-4 transition-colors ${
                       !notification.isRead ? "bg-[#FFF8F4] dark:bg-[#1a1a1a]" : "bg-white dark:bg-[#171717]"
                     } hover:bg-[#FAF5F1] dark:hover:bg-[#2a2a2a]`}
                   >
-                    <div className="text-xl mt-0.5">
-                      {notification.icon || typeIcons[notification.type] || "🔔"}
+                    <div className="mt-0.5 text-[var(--bhn-brand-700)]">
+                      {notification.icon ? (
+                        <span className="text-lg leading-none">{notification.icon}</span>
+                      ) : (
+                        <Icon aria-hidden="true" size={18} />
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
@@ -144,7 +150,8 @@ export default function NotificationsPage() {
                       <p className="text-[11px] text-[#9C8478] dark:text-[#8b7060] mt-1.5">{formatTime(notification.createdAt)}</p>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 

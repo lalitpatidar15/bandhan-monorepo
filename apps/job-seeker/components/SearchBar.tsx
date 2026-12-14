@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MapPin, Search } from "lucide-react";
 import { Button } from "./ui/button";
 
 interface SearchBarProps {
@@ -25,7 +26,7 @@ export function SearchBar({ jobsFound = 0 }: SearchBarProps) {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1fr_auto]">
         <label className="relative block">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-brown-400">🔍</span>
+          <Search aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-brown-400" size={18} />
           <input
             type="search"
             placeholder="Job title / keyword"
@@ -35,7 +36,7 @@ export function SearchBar({ jobsFound = 0 }: SearchBarProps) {
           />
         </label>
         <label className="relative block">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-brown-400">📍</span>
+          <MapPin aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-brown-400" size={18} />
           <input
             type="search"
             placeholder="Location"

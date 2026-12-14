@@ -6,7 +6,7 @@ import StudentHeader from "@/components/common/StudentHeader";
 import Button from "@/components/common/Button";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Star } from "lucide-react";
 import {
   useAddToWishlistMutation,
   useGetCourseByIdQuery,
@@ -184,7 +184,10 @@ export default function CourseDetails() {
             <span>{instructorName}</span>
 
             <span className="text-[var(--bhn-brand-600)] font-medium">
-              ⭐ {courseRating}
+              <span className="inline-flex items-center gap-1">
+                <Star aria-hidden="true" className="h-4 w-4 fill-current" />
+                {courseRating}
+              </span>
             </span>
 
             <span className="text-[var(--bhn-text-muted)]">

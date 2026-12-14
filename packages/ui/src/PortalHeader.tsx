@@ -157,13 +157,13 @@ export function PortalHeader({
                 }
               }}
               aria-label={action.label}
-              className={`relative flex h-11 items-center justify-center rounded-full transition-colors hover:bg-[var(--bhn-brand-50)] hover:text-[var(--bhn-brand-700)] ${action.showLabel ? 'gap-2 px-3.5 text-sm font-semibold' : 'w-11'}`}
+              className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-[var(--bhn-brand-50)] hover:text-[var(--bhn-brand-700)] ${action.showLabel ? 'h-10 w-10 px-0 sm:h-11 sm:w-auto sm:gap-2 sm:px-3.5 sm:text-sm sm:font-semibold' : 'h-11 w-11'}`}
               style={{ color: 'var(--bhn-text-muted)' }}
               target={action.href?.startsWith('http') ? '_blank' : undefined}
               rel={action.href?.startsWith('http') ? 'noopener noreferrer' : undefined}
             >
               {action.icon}
-              {action.showLabel && <span>{action.label}</span>}
+              {action.showLabel && <span className="hidden sm:inline">{action.label}</span>}
               {action.badge != null && action.badge > 0 && (
                 <span
                   className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
