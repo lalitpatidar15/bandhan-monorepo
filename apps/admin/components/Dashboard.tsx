@@ -8,14 +8,8 @@ import { StatCard, PageHeader, Card } from '@bandhan/ui';
 type DashboardProps = { onNavigate: (page: 'users' | 'products' | 'services' | 'courses' | 'jobs' | 'venues' | 'categories' | 'settings') => void };
 
 export default function Dashboard({ onNavigate }: DashboardProps) {
-  const { data, isLoading, isError } = useGetDashboardStatsQuery();
-  const stats = data?.data || {
-    totalUsers: 0,
-    totalProducts: 0,
-    totalOrders: 0,
-    revenue: 0,
-    activeUsers: 0,
-  };
+  const { data, isLoading, isError, refetch } = useGetDashboardStatsQuery();
+  const stats = data?.data;
 
   const [apiReachable, setApiReachable] = useState<boolean | null>(null);
 
@@ -32,22 +26,22 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
   const statCards = [
     {
       title: 'Total Users',
-      value: stats.totalUsers,
+      value: stats?.totalUsers,
       icon: Users,
     },
     {
       title: 'Products & Services',
-      value: stats.totalProducts,
+      value: stats?.totalProducts,
       icon: Package,
     },
     {
       title: 'Orders & Bookings',
-      value: stats.totalOrders,
+      value: stats?.totalOrders,
       icon: ShoppingCart,
     },
     {
       title: 'Revenue',
-      value: `₹${(stats.revenue / 100000).toFixed(1)}L`,
+      value: typeof stats?.revenue === 'number' ? `₹${(stats.revenue / 100000).toFixed(1)}L` : undefined,
       icon: TrendingUp,
     },
   ];
@@ -84,7 +78,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             <StatCard
               key={card.title}
               label={card.title}
-              value={isLoading ? '—' : card.value}
+              value={isLoading || isError || card.value === undefined ? '—' : card.value}
               icon={<Icon size={18} />}
               accent
             />
@@ -108,6 +102,18 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           })}
         </div>
       </section>
+
+      {isError && (
+        <Card className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-semibold text-[var(--bhn-text)]">Dashboard data is unavailable</h3>
+              <p className="mt-1 text-sm text-[var(--bhn-text-muted)]">The figures are hidden until the admin API responds; they are not zero.</p>
+            </div>
+            <button type="button" className="admin-btn admin-btn-secondary" onClick={() => refetch()}>Retry</button>
+          </div>
+        </Card>
+      )}
 
       <Card className="mt-4">
         <div className="mb-3 flex items-center gap-2">

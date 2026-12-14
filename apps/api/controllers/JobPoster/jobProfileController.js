@@ -7424,37 +7424,27 @@ exports.createOrder = async (req, res) => {
 
         const {
 
-
-
-
-
-
-
             paymentFor,
-
-
-
-
-
-
 
             planName,
 
-
-
-
-
-
-
             jobId
 
-
-
-
-
-
-
         } = req.body;
+
+        const clientIdempotencyKey = req.get("Idempotency-Key") || req.body?.idempotencyKey;
+
+        if (
+            typeof clientIdempotencyKey !== "string" ||
+            !/^[a-zA-Z0-9._:-]{8,128}$/.test(clientIdempotencyKey)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "A valid idempotency key is required."
+            });
+        }
+
+        const idempotencyKey = `jobposter:${recruiterId}:${clientIdempotencyKey}`;
 
 
 
@@ -7496,19 +7486,49 @@ exports.createOrder = async (req, res) => {
 
             });
 
-
-
-
-
-
-
         }
 
+        if (!["plan", "featured_job"].includes(paymentFor)) {
+            return res.status(400).json({
+                success: false,
+                message: "Unsupported payment type."
+            });
+        }
 
+        const existingPayment = await Payment.findOne({
+            recruiterId,
+            idempotencyKey
+        });
 
+        if (existingPayment) {
+            const sameRequest =
+                existingPayment.paymentFor === paymentFor &&
+                existingPayment.planName === planName &&
+                String(existingPayment.jobId || "") === String(jobId || "");
 
+            if (!sameRequest) {
+                return res.status(409).json({
+                    success: false,
+                    message: "This idempotency key was already used for a different payment."
+                });
+            }
 
-
+            return res.status(200).json({
+                success: true,
+                message: "Existing payment order returned.",
+                data: {
+                    paymentId: existingPayment._id,
+                    orderId: existingPayment.orderId,
+                    amount: Math.round(existingPayment.totalAmount * 100),
+                    currency: existingPayment.currency,
+                    receipt: existingPayment.receipt,
+                    razorpayKey: process.env.RAZORPAY_KEY_ID,
+                    planName: existingPayment.planName,
+                    paymentFor: existingPayment.paymentFor,
+                    idempotencyKey: clientIdempotencyKey
+                }
+            });
+        }
 
         const plan = await Plan.findOne({ planName, isActive: true });
 
@@ -7568,13 +7588,15 @@ exports.createOrder = async (req, res) => {
 
         let amount = plan.price;
 
-
-
-
-
-
-
         let duration = plan.duration;
+
+        if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 ||
+            !Number.isFinite(Number(duration)) || Number(duration) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "The selected plan has an invalid price or duration."
+            });
+        }
 
 
 
@@ -7712,21 +7734,9 @@ exports.createOrder = async (req, res) => {
 
             }
 
-
-
-
-
-
-
         }
 
-
-
-
-
-
-
-        const subtotal = amount;
+        const subtotal = Math.round(Number(amount) * 100) / 100;
 
 
 
@@ -7750,7 +7760,8 @@ exports.createOrder = async (req, res) => {
 
 
 
-        const totalAmount = subtotal + platformFee + gst;
+        const totalAmount = Math.round((subtotal + platformFee + gst) * 100) / 100;
+        const amountInPaise = Math.round(totalAmount * 100);
 
 
 
@@ -7810,7 +7821,7 @@ exports.createOrder = async (req, res) => {
 
 
 
-                amount: totalAmount * 100,
+                amount: amountInPaise,
 
 
 
@@ -7850,15 +7861,9 @@ exports.createOrder = async (req, res) => {
 
 
 
-        const payment =
-
-
-
-
-
-
-
-            await Payment.create({
+        let payment;
+        try {
+            payment = await Payment.create({
 
 
 
@@ -7964,29 +7969,30 @@ exports.createOrder = async (req, res) => {
 
                 orderId: razorpayOrder.id,
 
-
-
-
-
-
-
                 receipt,
 
+                status: "created",
 
-
-
-
-
-
-                status: "created"
-
-
-
-
-
-
-
+                idempotencyKey
             });
+        } catch (error) {
+            if (error?.code !== 11000) throw error;
+
+            payment = await Payment.findOne({ recruiterId, idempotencyKey });
+            if (!payment) throw error;
+
+            const sameRequest =
+                payment.paymentFor === paymentFor &&
+                payment.planName === planName &&
+                String(payment.jobId || "") === String(jobId || "");
+
+            if (!sameRequest) {
+                return res.status(409).json({
+                    success: false,
+                    message: "This idempotency key was already used for a different payment."
+                });
+            }
+        }
 
 
 
@@ -8028,68 +8034,21 @@ exports.createOrder = async (req, res) => {
 
                 paymentId: payment._id,
 
+                orderId: payment.orderId,
 
+                amount: Math.round(payment.totalAmount * 100),
 
+                currency: payment.currency,
 
-
-
-
-                orderId: razorpayOrder.id,
-
-
-
-
-
-
-
-                amount: razorpayOrder.amount,
-
-
-
-
-
-
-
-                currency: razorpayOrder.currency,
-
-
-
-
-
-
-
-                receipt,
-
-
-
-
-
-
+                receipt: payment.receipt,
 
                 razorpayKey: process.env.RAZORPAY_KEY_ID,
 
-
-
-
-
-
-
                 planName,
 
+                paymentFor,
 
-
-
-
-
-
-                paymentFor
-
-
-
-
-
-
-
+                idempotencyKey: clientIdempotencyKey
             }
 
 
@@ -9270,7 +9229,7 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-        const payment = await Payment.findOne({
+        let payment = await Payment.findOne({
 
 
 
@@ -9366,46 +9325,19 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-        if(payment.status==="completed"){
+        if (payment.status === "completed") {
+            if (payment.transactionId === paymentId && payment.signature === signature) {
+                return res.status(200).json({
+                    success: true,
+                    message: "Payment verified successfully.",
+                    data: payment
+                });
+            }
 
-
-
-
-
-
-
-            return res.status(400).json({
-
-
-
-
-
-
-
-                success:false,
-
-
-
-
-
-
-
-                message:"Payment already verified."
-
-
-
-
-
-
-
+            return res.status(409).json({
+                success: false,
+                message: "This payment order has already been completed."
             });
-
-
-
-
-
-
-
         }
 
 
@@ -9506,82 +9438,17 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-        if(generatedSignature !== signature){
+        const generatedSignatureBuffer = Buffer.from(generatedSignature, "hex");
+        const suppliedSignatureBuffer = Buffer.from(signature, "hex");
+        const signatureIsValid =
+            generatedSignatureBuffer.length === suppliedSignatureBuffer.length &&
+            crypto.timingSafeEqual(generatedSignatureBuffer, suppliedSignatureBuffer);
 
-
-
-
-
-
-
-
-
-
-
-            payment.status="failed";
-
-
-
-
-
-
-
-
-
-
-
-            await payment.save();
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+        if (!signatureIsValid) {
             return res.status(400).json({
-
-
-
-
-
-
-
-                success:false,
-
-
-
-
-
-
-
-                message:"Invalid payment signature."
-
-
-
-
-
-
-
+                success: false,
+                message: "Invalid payment signature."
             });
-
-
-
-
-
-
-
-
-
-
-
         }
 
 
@@ -9644,376 +9511,17 @@ exports.verifyPayment = async (req, res) => {
 
         );
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        payment.transactionId = paymentId;
-
-
-
-
-
-
-
-
-
-
-
-        payment.signature = signature;
-
-
-
-
-
-
-
-
-
-
-
-        payment.paymentMethod =
-
-
-
-
-
-
-
-            razorpayPayment.method || "pending";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        payment.cardType =
-
-
-
-
-
-
-
-            razorpayPayment.card?.network || "";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        payment.cardLast4 =
-
-
-
-
-
-
-
-            razorpayPayment.card?.last4 || "";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        payment.bank =
-
-
-
-
-
-
-
-            razorpayPayment.bank || "";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        payment.wallet =
-
-
-
-
-
-
-
-            razorpayPayment.wallet || "";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        payment.vpa =
-
-
-
-
-
-
-
-            razorpayPayment.vpa || "";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        payment.fee =
-
-
-
-
-
-
-
-            razorpayPayment.fee || 0;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        payment.tax =
-
-
-
-
-
-
-
-            razorpayPayment.tax || 0;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        payment.status = "completed";
-
-
-
-
-
-
-
-
-
-
-
-        payment.paidAt = new Date();
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        // ==========================
-
-
-
-        // Plan Expiry
-
-
-
-        // ==========================
-
-
-
-
-
-
-
-
-
-
-
-        if(payment.paymentFor === "plan"){
-
-
-
-
-
-
-
-
-
-
-
-            const expiry = new Date();
-
-
-
-
-
-
-
-
-
-
-
-            expiry.setDate(
-
-
-
-
-
-
-
-                expiry.getDate() +
-
-
-
-
-
-
-
-                payment.planDuration
-
-
-
-
-
-
-
-            );
-
-
-
-
-
-
-
-
-
-
-
-            payment.planExpiry = expiry;
-
-
-
-
-
-
-
-
-
-
-
+        const expectedAmount = Math.round(Number(payment.totalAmount) * 100);
+        if (
+            razorpayPayment.status !== "captured" ||
+            razorpayPayment.order_id !== orderId ||
+            Number(razorpayPayment.amount) !== expectedAmount ||
+            String(razorpayPayment.currency || "").toUpperCase() !== String(payment.currency || "INR").toUpperCase()
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "The payment is not captured for the expected order, amount, and currency."
+            });
         }
 
 
@@ -10038,15 +9546,32 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-        // ==========================
+        const session = await mongoose.startSession();
+        let alreadyCompleted = false;
+        try {
+            await session.withTransaction(async () => {
+                payment = await Payment.findOne({ recruiterId, orderId }).session(session);
+                if (!payment) {
+                    const error = new Error("Payment not found.");
+                    error.statusCode = 404;
+                    throw error;
+                }
 
+                if (payment.status === "completed") {
+                    if (payment.transactionId !== paymentId || payment.signature !== signature) {
+                        const error = new Error("This payment order has already been completed.");
+                        error.statusCode = 409;
+                        throw error;
+                    }
+                    alreadyCompleted = true;
+                    return;
+                }
 
+                payment.transactionId = paymentId;
 
-        // Featured Job Upgrade
 
 
 
-        // ==========================
 
 
 
@@ -10054,11 +9579,11 @@ exports.verifyPayment = async (req, res) => {
 
 
 
+                payment.signature = signature;
 
 
 
 
-        if(payment.paymentFor === "featured_job"){
 
 
 
@@ -10066,14 +9591,15 @@ exports.verifyPayment = async (req, res) => {
 
 
 
+                payment.paymentMethod =
 
 
 
 
-            const expiry = new Date();
 
 
 
+                    razorpayPayment.method || "pending";
 
 
 
@@ -10082,7 +9608,6 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-            expiry.setDate(
 
 
 
@@ -10090,7 +9615,7 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-                expiry.getDate() +
+                payment.cardType =
 
 
 
@@ -10098,7 +9623,7 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-                payment.planDuration
+                    razorpayPayment.card?.network || "";
 
 
 
@@ -10106,7 +9631,6 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-            );
 
 
 
@@ -10115,6 +9639,7 @@ exports.verifyPayment = async (req, res) => {
 
 
 
+                payment.cardLast4 =
 
 
 
@@ -10122,7 +9647,7 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-            payment.planExpiry = expiry;
+                    razorpayPayment.card?.last4 || "";
 
 
 
@@ -10138,7 +9663,7 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-            await Job.findByIdAndUpdate(
+                payment.bank =
 
 
 
@@ -10146,7 +9671,7 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-                payment.jobId,
+                    razorpayPayment.bank || "";
 
 
 
@@ -10154,7 +9679,6 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-                {
 
 
 
@@ -10162,19 +9686,18 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-                    isFeatured:true,
 
+                payment.wallet =
 
 
 
 
 
 
-                    featuredPlan:
 
+                    razorpayPayment.wallet || "";
 
 
-                    payment.planName,
 
 
 
@@ -10182,23 +9705,21 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-                    featuredPrice:
 
 
 
-                    payment.totalAmount,
 
 
 
+                payment.vpa =
 
 
 
 
-                    featuredStartedAt:
 
 
 
-                    new Date(),
+                    razorpayPayment.vpa || "";
 
 
 
@@ -10206,19 +9727,187 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-                    featuredTill:
 
 
 
-                    expiry,
 
 
 
 
 
+                payment.fee =
 
 
-                    promotionStatus:"active"
+
+
+
+
+
+                    razorpayPayment.fee || 0;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                payment.tax =
+
+
+
+
+
+
+
+                    razorpayPayment.tax || 0;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                payment.status = "completed";
+
+
+
+
+
+
+
+
+
+
+
+                payment.paidAt = new Date();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                // ==========================
+
+
+
+                // Plan Expiry
+
+
+
+                // ==========================
+
+
+
+
+
+
+
+
+
+
+
+                if(payment.paymentFor === "plan"){
+
+
+
+
+
+
+
+
+
+
+
+                    const expiry = new Date();
+
+
+
+
+
+
+
+
+
+
+
+                    expiry.setDate(
+
+
+
+
+
+
+
+                        expiry.getDate() +
+
+
+
+
+
+
+
+                        payment.planDuration
+
+
+
+
+
+
+
+                    );
+
+
+
+
+
+
+
+
+
+
+
+                    payment.planExpiry = expiry;
+
+
+
+
 
 
 
@@ -10234,7 +9923,6 @@ exports.verifyPayment = async (req, res) => {
 
 
 
-            );
 
 
 
@@ -10246,99 +9934,311 @@ exports.verifyPayment = async (req, res) => {
 
 
 
+
+
+
+
+
+                // ==========================
+
+
+
+                // Featured Job Upgrade
+
+
+
+                // ==========================
+
+
+
+
+
+
+
+
+
+
+
+                if(payment.paymentFor === "featured_job"){
+
+
+
+
+
+
+
+
+
+
+
+                    const expiry = new Date();
+
+
+
+
+
+
+
+
+
+
+
+                    expiry.setDate(
+
+
+
+
+
+
+
+                        expiry.getDate() +
+
+
+
+
+
+
+
+                        payment.planDuration
+
+
+
+
+
+
+
+                    );
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                    payment.planExpiry = expiry;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                    const featuredJob = await Job.findOneAndUpdate(
+                        { _id: payment.jobId, recruiterId },
+                        {
+
+
+
+
+
+
+
+                            isFeatured:true,
+
+
+
+
+
+
+
+                            featuredPlan:
+
+
+
+                            payment.planName,
+
+
+
+
+
+
+
+                            featuredPrice:
+
+
+
+                            payment.totalAmount,
+
+
+
+
+
+
+
+                            featuredStartedAt:
+
+
+
+                            new Date(),
+
+
+
+
+
+
+
+                            featuredTill:
+
+
+
+                            expiry,
+
+
+
+
+
+
+
+                            promotionStatus:"active"
+
+
+
+
+
+
+
+                        },
+                        { session }
+
+                    );
+
+                    if (!featuredJob) {
+                        const error = new Error("The job for this promotion could not be found.");
+                        error.statusCode = 404;
+                        throw error;
+                    }
+
+
+
+
+
+
+
+
+
+
+
+                }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                // ==========================
+
+
+
+                // Invoice Payment
+
+
+
+                // ==========================
+
+
+
+
+
+
+
+
+
+
+
+                if(payment.paymentFor === "invoice"){
+
+
+
+
+
+
+
+
+
+
+
+                    payment.invoiceStatus = "paid";
+
+
+
+
+
+
+
+
+
+
+
+                }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                await payment.save({ session });
+            });
+        } finally {
+            await session.endSession();
         }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        // ==========================
-
-
-
-        // Invoice Payment
-
-
-
-        // ==========================
-
-
-
-
-
-
-
-
-
-
-
-        if(payment.paymentFor === "invoice"){
-
-
-
-
-
-
-
-
-
-
-
-            payment.invoiceStatus = "paid";
-
-
-
-
-
-
-
-
-
-
-
+        if (alreadyCompleted) {
+            return res.status(200).json({
+                success: true,
+                message: "Payment verified successfully.",
+                data: payment
+            });
         }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        await payment.save();
 
 
 
@@ -10748,9 +10648,7 @@ exports.verifyPayment = async (req, res) => {
 
         console.error("Error in JobPoster/jobProfileController.js:", error);
 
-
-
-return res.status(500).json({
+return res.status(error.statusCode || 500).json({
 
 
 

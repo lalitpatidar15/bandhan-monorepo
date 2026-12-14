@@ -164,8 +164,8 @@ req.body.skills
 );
 
 }
-catch{
-  console.error("Error in controllers/Instructor/curriculumController.js:", err);
+catch(error){
+  console.error("Error in controllers/Instructor/curriculumController.js:", error);
 
 skills=[];
 }

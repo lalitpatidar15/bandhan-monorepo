@@ -25,7 +25,7 @@ router.get("/", auth, requireRole("seller", "admin"), async (req, res) => {
   }
 });
 
-router.post("/", auth, requireRole("seller", "admin"), async (req, res) => {
+router.post("/", auth, requireRole("admin"), async (req, res) => {
   try {
     const ownerId = getAuthenticatedOwnerId(req) || req.user?.id;
     const settlement = await Settlement.create({
@@ -39,7 +39,7 @@ router.post("/", auth, requireRole("seller", "admin"), async (req, res) => {
   }
 });
 
-router.put("/:id", auth, requireRole("seller", "admin"), async (req, res) => {
+router.put("/:id", auth, requireRole("admin"), async (req, res) => {
   try {
     const ownerId = getAuthenticatedOwnerId(req) || req.user?.id;
     const existing = await Settlement.findById(req.params.id);
@@ -64,6 +64,9 @@ router.get("/summary", auth, requireRole("seller", "admin"), async (req, res) =>
   try {
     const { startDate, endDate } = req.query;
     const filter = {};
+    if (!isAdmin(req)) {
+      filter.sellerId = getAuthenticatedOwnerId(req) || req.user?.id;
+    }
     if (startDate || endDate) {
       filter.createdAt = {};
       if (startDate) filter.createdAt.$gte = new Date(startDate);

@@ -77,10 +77,7 @@ input, select, textarea, button {
   border-color: var(--bhn-border) !important;
 }
 
-[class*="bg-[var(--bhn-brand-600)]"],
-[class*="bg-[var(--bhn-brand-600)]"],
-[class*="bg-[var(--bhn-brand-600)]"],
-[class*="bg-[var(--bhn-brand-600)]"] { background-color: var(--bhn-text) !important; }
+[class*="bg-[var(--bhn-brand-600)]"] { background-color: var(--bhn-brand-600) !important; }
 
 [class~="rounded-3xl"] { border-radius: var(--bhn-radius-xl) !important; }
 [class~="rounded-2xl"] { border-radius: var(--bhn-radius-lg) !important; }

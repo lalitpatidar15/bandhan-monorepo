@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Banknote } from "lucide-react";
@@ -34,6 +34,51 @@ type ProfileResponse = {
 };
 
 const formatCurrency = (value: number) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
+const payoutAttemptStorageKey = (amount: number) => `bandhan:payout-attempt:${amount.toFixed(2)}`;
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (typeof error !== "object" || error === null) return fallback;
+  if ("data" in error) {
+    const data = error.data;
+    if (
+      typeof data === "object" &&
+      data !== null &&
+      "message" in data &&
+      typeof data.message === "string"
+    ) {
+      return data.message;
+    }
+  }
+  return "message" in error && typeof error.message === "string" ? error.message : fallback;
+}
+
+function getStoredPayoutKey(amount: number) {
+  const storageKey = payoutAttemptStorageKey(amount);
+  try {
+    const cached = sessionStorage.getItem(storageKey);
+    if (!cached) return null;
+    const attempt = JSON.parse(cached) as { key?: unknown; createdAt?: unknown };
+    const createdAt = Number(attempt.createdAt);
+    if (
+      typeof attempt.key === "string" &&
+      Number.isFinite(createdAt) &&
+      Date.now() - createdAt < 24 * 60 * 60 * 1000
+    ) {
+      return attempt.key;
+    }
+  } catch (error) {
+    console.warn("Unable to restore the payout idempotency key from session storage", error);
+  }
+  return null;
+}
+
+function savePayoutKey(amount: number, key: string) {
+  try {
+    sessionStorage.setItem(payoutAttemptStorageKey(amount), JSON.stringify({ key, createdAt: Date.now() }));
+  } catch (error) {
+    console.warn("Unable to persist the payout idempotency key in session storage", error);
+  }
+}
 
 export default function WithdrawPage() {
   const router = useRouter();
@@ -47,6 +92,7 @@ export default function WithdrawPage() {
   const [amount, setAmount] = useState<string>("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const payoutAttemptRef = useRef<{ amount: number; key: string } | null>(null);
 
   const numericAmount = Number(amount.replace(/[^0-9.]/g, "")) || 0;
 
@@ -60,8 +106,8 @@ export default function WithdrawPage() {
         ]);
         setSummary(summaryRes);
         setProfile(profileRes?.data ?? null);
-      } catch (e: any) {
-        toast.error(e?.data?.message || e?.message || "Failed to load payout details");
+      } catch (error) {
+        toast.error(getErrorMessage(error, "Failed to load payout details"));
       } finally {
         setLoading(false);
       }
@@ -86,11 +132,25 @@ export default function WithdrawPage() {
 
     setIsSubmitting(true);
     try {
-      await apiPost<{ success: boolean; message?: string }>("/earnings/withdraw", { amount: numericAmount });
+      if (!payoutAttemptRef.current || payoutAttemptRef.current.amount !== numericAmount) {
+        const key = getStoredPayoutKey(numericAmount) || crypto.randomUUID();
+        payoutAttemptRef.current = { amount: numericAmount, key };
+        savePayoutKey(numericAmount, key);
+      }
+      await apiPost<{ success: boolean; message?: string }>("/earnings/withdraw", {
+        amount: numericAmount,
+        idempotencyKey: payoutAttemptRef.current.key,
+      });
+      try {
+        sessionStorage.removeItem(payoutAttemptStorageKey(numericAmount));
+      } catch (error) {
+        console.warn("Unable to clear the completed payout idempotency key", error);
+      }
+      payoutAttemptRef.current = null;
       toast.success("Withdrawal request submitted");
       router.push("/earnings/payouts");
-    } catch (e: any) {
-      toast.error(e?.data?.message || e?.message || "Withdrawal failed");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Withdrawal failed"));
     } finally {
       setIsSubmitting(false);
       setConfirmOpen(false);

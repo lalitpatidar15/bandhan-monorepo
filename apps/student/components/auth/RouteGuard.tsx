@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { centralLoginUrl, clearAcademySession, readTokenRole, type AcademyRole } from "@/lib/session";
+import { centralLoginUrl, clearAcademySession, getCookie, readTokenRole, setAcademySession, type AcademyRole } from "@/lib/session";
 
 const studentPublicRoutes = new Set(["/student", "/student/auth", "/student/login", "/student/courses"]);
 const instructorPublicRoutes = new Set(["/instructor", "/instructor/login"]);
+
+function subscribeToStorage(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
 
 function requiredRole(pathname: string): AcademyRole | null {
   if (pathname.startsWith("/student/view_details/")) return null;
@@ -17,27 +22,33 @@ function requiredRole(pathname: string): AcademyRole | null {
 
 export default function RouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [authorizedPath, setAuthorizedPath] = useState<string | null>(null);
+  const role = requiredRole(pathname);
+  const isAuthorized = useSyncExternalStore(
+    subscribeToStorage,
+    () => {
+      if (!role) return true;
+      const token = [localStorage.getItem("token"), getCookie("bandhan_academy_token")]
+        .find((candidate): candidate is string => Boolean(candidate && readTokenRole(candidate) === role));
+      return Boolean(token);
+    },
+    () => role === null,
+  );
 
   useEffect(() => {
-    const role = requiredRole(pathname);
-    if (!role) {
-      setAuthorizedPath(pathname);
+    if (!role) return;
+    if (!isAuthorized) {
+      clearAcademySession();
+      window.location.assign(centralLoginUrl());
       return;
     }
 
-    const token = localStorage.getItem("token");
-    if (token && readTokenRole(token) === role) {
-      setAuthorizedPath(pathname);
-      return;
-    }
+    const cookieToken = getCookie("bandhan_academy_token");
+    const token = [localStorage.getItem("token"), cookieToken]
+      .find((candidate): candidate is string => Boolean(candidate && readTokenRole(candidate) === role));
+    if (token && localStorage.getItem("token") !== token) setAcademySession(token, role);
+  }, [isAuthorized, role]);
 
-    clearAcademySession();
-    setAuthorizedPath(null);
-    window.location.assign(centralLoginUrl());
-  }, [pathname]);
-
-  if (authorizedPath !== pathname) {
+  if (!isAuthorized) {
     return <div className="min-h-screen bg-[#F8F5F2] dark:bg-[#171717]" aria-label="Checking authentication" />;
   }
 

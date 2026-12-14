@@ -3,3 +3,5 @@ node_modules
 .env.*
 uploads/
 config/firebase-adminsdk.json
+.vercel
+.env*

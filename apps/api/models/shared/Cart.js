@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const cartSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+  revision: { type: Number, default: 0 },
   items: [
     {
       itemType: { type: String, enum: ["service", "product", "venue"], default: "service" },

@@ -126,24 +126,6 @@ export const authApi = baseApi.injectEndpoints({
       }),
     }),
 
-    // STEP 1 REGISTER
-    registerUser: builder.mutation({
-      query: (data) => ({
-        url: "/auth/register",
-        method: "POST",
-        body: data,
-      }),
-    }),
-
-    // STEP 2 COMPLETE REGISTRATION
-    completeRegistration: builder.mutation({
-      query: ({ id, data }) => ({
-        url: `/auth/register/${id}`,
-        method: "PUT",
-        body: data,
-      }),
-    }),
-
     // SEND OTP
     sendOtp: builder.mutation({
       query: (body) => ({
@@ -232,8 +214,6 @@ getPlatformSettings: builder.query<PlatformSettingsResponse, void>({
 export const {
   useLoginMutation,
   usePortalRegisterMutation,
-  useRegisterUserMutation,
-  useCompleteRegistrationMutation,
   useSendOtpMutation,
   useVerifyOtpMutation,
   useResetPasswordMutation,

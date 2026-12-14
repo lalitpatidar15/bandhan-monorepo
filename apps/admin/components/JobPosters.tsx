@@ -20,9 +20,10 @@ export default function JobPosters() {
     setExpandedId(expandedId === id ? null : id);
   };
 
-  const handleBan = async (id: string) => {
-    if (!confirm('Ban this job poster?')) return;
-    try { await updateStatus({ id, status: 'banned' }).unwrap(); } catch (e) { console.error(e); }
+  const handleStatusChange = async (poster: typeof posters[number]) => {
+    const status = poster.accountStatus === 'banned' ? 'active' : 'banned';
+    if (!confirm(`${status === 'banned' ? 'Ban' : 'Reactivate'} this job poster?`)) return;
+    try { await updateStatus({ id: poster._id, status }).unwrap(); } catch (e) { console.error(e); }
   };
 
   return (
@@ -53,6 +54,9 @@ export default function JobPosters() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-[var(--bhn-text)] truncate">{p.companyName}</span>
+                    <span className={`admin-badge text-[10px] ${p.accountStatus === 'active' ? 'admin-badge-active' : 'admin-badge-inactive'}`}>
+                      {p.accountStatus}
+                    </span>
                     <span className={`admin-badge text-[10px] ${p.profileCompleted ? 'admin-badge-active' : 'admin-badge-pending'}`}>
                       {p.profileCompleted ? 'Complete' : 'Incomplete'}
                     </span>
@@ -75,11 +79,11 @@ export default function JobPosters() {
 
                 <div className="flex items-center gap-1 shrink-0">
                   <button
-                    onClick={(e) => { e.stopPropagation(); handleBan(p._id); }}
-                    className="admin-btn admin-btn-danger text-[10px]"
-                    title="Ban job poster"
+                    onClick={(e) => { e.stopPropagation(); handleStatusChange(p); }}
+                    className={`admin-btn text-[10px] ${p.accountStatus === 'banned' ? 'admin-btn-secondary' : 'admin-btn-danger'}`}
+                    title={p.accountStatus === 'banned' ? 'Reactivate job poster' : 'Ban job poster'}
                   >
-                    Ban
+                    {p.accountStatus === 'banned' ? 'Reactivate' : 'Ban'}
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleExpand(p._id); }}

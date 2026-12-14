@@ -574,17 +574,11 @@ import { FaFacebook } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 import { MdLock, MdPerson } from "react-icons/md";
-import { useCompleteRegistrationMutation, useRegisterUserMutation } from "@/store/api/authApi";
+import { usePortalRegisterMutation } from "@/store/api/authApi";
 
 type SignupFormProps = {
   step: number;
   setStep: React.Dispatch<React.SetStateAction<number>>;
-};
-
-type RegistrationStartResponse = {
-  registrationId?: string;
-  id?: string;
-  data?: { _id?: string };
 };
 
 function getRequestErrorMessage(error: unknown, fallback: string) {
@@ -605,13 +599,7 @@ export default function SignupForm({
 }: SignupFormProps) {
 
   const router = useRouter();
-  const [registerUser, { isLoading: isRegistering }] = useRegisterUserMutation();
-  const [completeRegistration, { isLoading: isCompletingRegistration }] = useCompleteRegistrationMutation();
-
-  // SAME UI - ONLY API REMOVED
-
-  const [registrationId, setRegistrationId] =
-    useState<string>("");
+  const [portalRegister] = usePortalRegisterMutation();
 
   const [isLoading, setIsLoading] =
     useState(false);
@@ -699,15 +687,7 @@ export default function SignupForm({
         return;
       }
 
-      try {
-        const result = (await registerUser({ email: email.trim(), role }).unwrap()) as RegistrationStartResponse;
-        const id = result?.registrationId || result?.id || result?.data?._id;
-        if (!id) throw new Error("Registration ID was not returned");
-        setRegistrationId(String(id));
-        setStep(2);
-      } catch (error: unknown) {
-        setError(getRequestErrorMessage(error, "Unable to start registration."));
-      }
+      setStep(2);
       return;
     }
 
@@ -765,14 +745,12 @@ export default function SignupForm({
     setIsLoading(true);
 
     try {
-      await completeRegistration({
-        id: registrationId,
-        data: {
-          fullName: name.trim(),
-          phone: phone.trim(),
-          password,
-          confirmPassword,
-        },
+      await portalRegister({
+        fullName: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        role,
+        password,
       }).unwrap();
 
       setSuccess(true);
@@ -1184,10 +1162,10 @@ export default function SignupForm({
 
             <Button
               onClick={handleSubmit}
-              disabled={isLoading || isRegistering || isCompletingRegistration || success}
+              disabled={isLoading || success}
               className="mt-6 h-[52px] w-full rounded-xl bg-[var(--bhn-brand-600)] text-sm font-semibold text-[var(--bhn-text-on-brand)] transition-all hover:bg-[var(--bhn-brand-600)] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {isLoading || isRegistering || isCompletingRegistration
+              {isLoading
                 ? "Saving..."
                 : success
                 ? "Done"

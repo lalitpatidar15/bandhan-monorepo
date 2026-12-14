@@ -135,6 +135,7 @@ async function buildProductCartQuote(userId) {
 
   return {
     cartId: String(cart._id),
+    cartRevision: Number(cart.revision || 0),
     items,
     commission,
     summary,

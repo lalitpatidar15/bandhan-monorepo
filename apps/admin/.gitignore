@@ -4,3 +4,5 @@ node_modules
 .env.local
 *.tsbuildinfo
 pnpm-lock.yaml
+.vercel
+.env*

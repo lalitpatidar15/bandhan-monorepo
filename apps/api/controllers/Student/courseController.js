@@ -13,8 +13,10 @@ const Payment =require("../../models/shared/Payment.js");
 const Instructor =require("../../models/instructor/Instructor.js");
 const StudentCourseProgress = require("../../models/student/StudentCourseProgress.js");
 const { getSetting } = require("../../services/configService.js");
+const { createCoursePaymentKey } = require("../../services/paymentIdempotency.js");
 const razorpay = require("../../config/razorpay.js");
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -1648,6 +1650,46 @@ exports.createOrder = async (req, res) => {
 
     }
 
+    const existingEnrollment = await Enrollment.findOne({
+      studentId: req.user.id,
+      courseId,
+    });
+    if (existingEnrollment) {
+      return res.status(409).json({ success: false, message: "You are already enrolled in this course" });
+    }
+
+    const idempotencyKey = createCoursePaymentKey(req.user.id, courseId);
+    const existingPayment = await Payment.findOne({
+      studentId: req.user.id,
+      courseId,
+      paymentFor: "course",
+      idempotencyKey,
+    });
+    if (existingPayment) {
+      if (existingPayment.status === "failed") {
+        existingPayment.status = "created";
+        existingPayment.transactionId = "";
+        existingPayment.signature = "";
+        await existingPayment.save();
+      }
+      if (["created", "pending", "completed"].includes(existingPayment.status)) {
+        return res.status(200).json({
+          success: true,
+          message: "Existing payment order returned",
+          data: {
+            paymentId: existingPayment._id,
+            orderId: existingPayment.orderId,
+            amount: Math.round(Number(existingPayment.totalAmount) * 100),
+            currency: existingPayment.currency || "INR",
+            razorpayKey: process.env.RAZORPAY_KEY_ID,
+            paymentMethod: existingPayment.paymentMethod,
+            paymentStatus: existingPayment.status,
+          },
+        });
+      }
+      return res.status(409).json({ success: false, message: "This payment attempt cannot be reused" });
+    }
+
     const subtotal =
       course.pricing?.finalPrice || course.price || 0;
 
@@ -1715,50 +1757,48 @@ exports.createOrder = async (req, res) => {
       payment_capture: 1
     });
 
-    const payment = await Payment.create({
+    let payment;
+    let reusedPayment = false;
+    try {
+      payment = await Payment.create({
+        studentId: req.user.id,
+        courseId,
+        paymentFor: "course",
+        idempotencyKey,
+        subtotal,
+        platformFee,
+        gst,
+        totalAmount,
+        paymentMethod: storedPaymentMethod,
+        emi: emiData,
+        paymentGateway: "razorpay",
+        orderId: razorpayOrder.id,
+        status: "created",
+      });
+    } catch (error) {
+      if (error?.code !== 11000) throw error;
+      payment = await Payment.findOne({
+        studentId: req.user.id,
+        courseId,
+        paymentFor: "course",
+        idempotencyKey,
+      });
+      if (!payment) throw error;
+      reusedPayment = true;
+    }
 
-      studentId: req.user.id,
-
-      courseId,
-
-      paymentFor: "course",
-
-      subtotal,
-
-      platformFee,
-
-      gst,
-
-      totalAmount,
-
-      paymentMethod: storedPaymentMethod,
-
-      emi: emiData,
-
-      paymentGateway: "razorpay",
-
-      orderId: razorpayOrder.id,
-
-      status: "created"
-
-    });
-
-    res.status(201).json({
-
+    return res.status(reusedPayment ? 200 : 201).json({
       success: true,
-
-      message: "Order created successfully",
-
+      message: reusedPayment ? "Existing payment order returned" : "Order created successfully",
       data: {
         paymentId: payment._id,
-        orderId: razorpayOrder.id,
-        amount: razorpayOrder.amount,
-        currency: "INR",
+        orderId: payment.orderId,
+        amount: Math.round(Number(payment.totalAmount) * 100),
+        currency: payment.currency || "INR",
         razorpayKey: process.env.RAZORPAY_KEY_ID,
         paymentMethod: payment.paymentMethod,
-        paymentStatus: "pending"
+        paymentStatus: payment.status,
       }
-
     });
 
   } catch (error) {
@@ -1823,221 +1863,149 @@ exports.createOrder = async (req, res) => {
 //   }
 // };
 exports.verifyPayment = async (req, res) => {
+  let session;
   try {
-
     const { orderId, paymentId, signature } = req.body;
-
     if (!orderId || !paymentId || !signature) {
-      return res.status(400).json({
-        success: false,
-        message: "All fields are required."
-      });
+      return res.status(400).json({ success: false, message: "All fields are required." });
     }
 
     const payment = await Payment.findOne({
       studentId: req.user.id,
-      orderId
+      orderId,
+      paymentFor: "course",
     });
-
-    if (!payment) {
-      return res.status(404).json({
-        success: false,
-        message: "Payment not found"
-      });
+    if (!payment) return res.status(404).json({ success: false, message: "Payment not found" });
+    if (payment.status === "completed" && payment.transactionId !== paymentId) {
+      return res.status(409).json({ success: false, message: "This payment order was completed with another payment" });
     }
 
-    if (payment.status === "completed") {
-      return res.status(400).json({
-        success: false,
-        message: "Payment already verified"
-      });
-    }
-
-    // Verify Razorpay signature
-    const generatedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(orderId + "|" + paymentId)
-      .digest("hex");
-
-    if (generatedSignature !== signature) {
-      payment.status = "failed";
-      await payment.save();
-      return res.status(400).json({
-        success: false,
-        message: "Invalid payment signature."
-      });
-    }
-
-    if (!razorpay) {
-      return res.status(503).json({ success: false, message: "Payment service not configured" });
-    }
-
-    const razorpayPayment = await razorpay.payments.fetch(paymentId);
-
-    // Update Payment
-    payment.status = "completed";
-    payment.transactionId = paymentId;
-    payment.signature = signature;
-    payment.paymentMethod = razorpayPayment.method || payment.paymentMethod;
-    payment.cardType = razorpayPayment.card?.network || "";
-    payment.cardLast4 = razorpayPayment.card?.last4 || "";
-    payment.bank = razorpayPayment.bank || "";
-    payment.wallet = razorpayPayment.wallet || "";
-    payment.vpa = razorpayPayment.vpa || "";
-    payment.fee = razorpayPayment.fee || 0;
-    payment.tax = razorpayPayment.tax || 0;
-    payment.paidAt = new Date();
-
-    await payment.save();
-
-    // Course
-    const course = await Course.findById(payment.courseId);
-
-    if (!course) {
-      return res.status(404).json({
-        success: false,
-        message: "Course not found"
-      });
-    }
-
-    // Prevent Duplicate Enrollment
-    let enrollment = await Enrollment.findOne({
-      studentId: payment.studentId,
-      courseId: payment.courseId
-    });
-
-    const createdEnrollment = !enrollment;
-    if (createdEnrollment) {
-
-      // First Module
-      const firstModule =
-        course.modules.length > 0
-          ? course.modules[0]
-          : null;
-
-      // First Lesson
-      const firstLesson =
-        firstModule &&
-        firstModule.lessons.length > 0
-          ? firstModule.lessons[0]
-          : null;
-
-      enrollment =
-        await Enrollment.create({
-
-          studentId: payment.studentId,
-
-          courseId: payment.courseId,
-
-          paymentId: payment._id,
-
-          progressPercentage: 0,
-
-          currentModuleId:
-            firstModule?._id || null,
-
-          currentLessonId:
-            firstLesson?._id || null,
-
-          completedLessons: [],
-
-          unlockedModules:
-            firstModule
-              ? [firstModule._id]
-              : [],
-
-          status: "active",
-
-          lastAccessedAt:
-            new Date()
-
-        });
-
-    }
-
-    if (createdEnrollment) {
-      await Student.findByIdAndUpdate(
-        payment.studentId,
-        { $addToSet: { enrolledCourses: payment.courseId } }
-      );
-
-      await Course.findByIdAndUpdate(
-        payment.courseId,
-        { $inc: { totalStudents: 1 } }
-      );
-    }
-
-    res.status(200).json({
-
-      success: true,
-
-      message:
-        "Payment verified successfully",
-
-      paymentId:
-        payment._id,
-
-      orderId:
-        payment.orderId,
-
-      entityType:
-        "course_payment",
-
-      entityId:
-        payment.courseId,
-
-      amount:
-        payment.totalAmount,
-
-      currency:
-        payment.currency || "INR",
-
-      paymentMethod:
-        payment.paymentMethod,
-
-      paymentStatus:
-        "paid",
-
-      data: {
-
-        paymentId:
-          payment._id,
-
-        orderId:
-          payment.orderId,
-
-        transactionId:
-          payment.transactionId,
-
-        enrollmentId:
-          enrollment._id,
-
-        courseId:
-          payment.courseId,
-
-        status:
-          payment.status,
-
-        paymentStatus:
-          "paid"
-
+    let razorpayPayment = null;
+    if (payment.status !== "completed") {
+      if (!process.env.RAZORPAY_KEY_SECRET || !razorpay) {
+        return res.status(503).json({ success: false, message: "Payment service not configured" });
       }
 
+      const generatedSignature = crypto
+        .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+        .update(`${orderId}|${paymentId}`)
+        .digest("hex");
+      const supplied = Buffer.from(String(signature));
+      const expected = Buffer.from(generatedSignature);
+      if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+        return res.status(400).json({ success: false, message: "Invalid payment signature." });
+      }
+
+      razorpayPayment = await razorpay.payments.fetch(paymentId);
+      if (
+        razorpayPayment.status !== "captured" ||
+        String(razorpayPayment.order_id || "") !== String(orderId) ||
+        Number(razorpayPayment.amount) !== Math.round(Number(payment.totalAmount) * 100)
+      ) {
+        return res.status(409).json({ success: false, message: "Payment is not captured for this course order" });
+      }
+    }
+
+    let enrollment;
+    let completedPayment;
+    session = await mongoose.startSession();
+    await session.withTransaction(async () => {
+      completedPayment = await Payment.findOne({
+        _id: payment._id,
+        studentId: req.user.id,
+        paymentFor: "course",
+      }).session(session);
+      if (!completedPayment) {
+        throw Object.assign(new Error("Payment not found"), { statusCode: 404 });
+      }
+      if (
+        completedPayment.status === "completed" &&
+        completedPayment.transactionId !== paymentId
+      ) {
+        throw Object.assign(new Error("This payment order was completed with another payment"), { statusCode: 409 });
+      }
+
+      const course = await Course.findById(completedPayment.courseId).session(session);
+      if (!course) throw Object.assign(new Error("Course not found"), { statusCode: 404 });
+
+      if (completedPayment.status !== "completed") {
+        completedPayment.status = "completed";
+        completedPayment.transactionId = paymentId;
+        completedPayment.signature = signature;
+        completedPayment.paymentMethod = razorpayPayment.method || completedPayment.paymentMethod;
+        completedPayment.cardType = razorpayPayment.card?.network || "";
+        completedPayment.cardLast4 = razorpayPayment.card?.last4 || "";
+        completedPayment.bank = razorpayPayment.bank || "";
+        completedPayment.wallet = razorpayPayment.wallet || "";
+        completedPayment.vpa = razorpayPayment.vpa || "";
+        completedPayment.fee = razorpayPayment.fee || 0;
+        completedPayment.tax = razorpayPayment.tax || 0;
+        completedPayment.paidAt = new Date();
+        await completedPayment.save({ session });
+      }
+
+      enrollment = await Enrollment.findOne({
+        studentId: completedPayment.studentId,
+        courseId: completedPayment.courseId,
+      }).session(session);
+      if (!enrollment) {
+        const firstModule = course.modules?.[0] || null;
+        const firstLesson = firstModule?.lessons?.[0] || null;
+        [enrollment] = await Enrollment.create([{
+          studentId: completedPayment.studentId,
+          courseId: completedPayment.courseId,
+          paymentId: completedPayment._id,
+          progressPercentage: 0,
+          currentModuleId: firstModule?._id || null,
+          currentLessonId: firstLesson?._id || null,
+          completedLessons: [],
+          unlockedModules: firstModule ? [firstModule._id] : [],
+          status: "active",
+          lastAccessedAt: new Date(),
+        }], { session });
+
+        await Student.updateOne(
+          { _id: completedPayment.studentId },
+          { $addToSet: { enrolledCourses: completedPayment.courseId } },
+          { session }
+        );
+        await Course.updateOne(
+          { _id: completedPayment.courseId },
+          { $inc: { totalStudents: 1 } },
+          { session }
+        );
+      }
     });
 
+    return res.status(200).json({
+      success: true,
+      message: "Payment verified successfully",
+      paymentId: completedPayment._id,
+      orderId: completedPayment.orderId,
+      entityType: "course_payment",
+      entityId: completedPayment.courseId,
+      amount: completedPayment.totalAmount,
+      currency: completedPayment.currency || "INR",
+      paymentMethod: completedPayment.paymentMethod,
+      paymentStatus: "paid",
+      data: {
+        paymentId: completedPayment._id,
+        orderId: completedPayment.orderId,
+        transactionId: completedPayment.transactionId,
+        enrollmentId: enrollment._id,
+        courseId: completedPayment.courseId,
+        status: completedPayment.status,
+        paymentStatus: "paid",
+      },
+    });
   } catch (error) {
-
-    console.log(error);
-
-    res.status(500).json({
-
+    console.error("Course payment verification failed:", error);
+    return res.status(error.statusCode || 500).json({
       success: false,
-
-      message:
-        "Server error"
-
+      message: error.statusCode ? error.message : "Server error",
     });
-
+  } finally {
+    if (session) await session.endSession();
   }
 };
 
@@ -2046,7 +2014,10 @@ exports.getPayment = async (req, res) => {
 
   try {
 
-    const payment = await Payment.findById(req.params.paymentId)
+    const payment = await Payment.findOne({
+      _id: req.params.paymentId,
+      studentId: req.user.id,
+    })
 
       .populate({
         path: "courseId",
@@ -4628,10 +4599,33 @@ exports.getQuizResult = async ( req, res) => {
 
 exports.createProgress = async (req, res) => {
   try {
+    const courseId = req.body?.courseId;
+    if (!courseId) {
+      return res.status(400).json({ success: false, message: "Course ID is required" });
+    }
 
-    const progress = await Progress.create(req.body);
+    const enrollment = await Enrollment.findOne({
+      studentId: req.user.id,
+      courseId,
+    });
+    if (!enrollment) {
+      return res.status(404).json({ success: false, message: "Course enrollment not found" });
+    }
 
-    return res.status(201).json({
+    const progress = await Progress.findOneAndUpdate(
+      { studentId: req.user.id, courseId },
+      {
+        $setOnInsert: {
+          studentId: req.user.id,
+          courseId,
+          progressPercentage: enrollment.progressPercentage,
+          completed: enrollment.status === "completed",
+        },
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true },
+    );
+
+    return res.status(200).json({
       success: true,
       message: "Progress created successfully",
       data: progress

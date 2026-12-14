@@ -7,44 +7,6 @@ const earningController = require("../../controllers/ecommUser/earningController
 
 /**
  * @swagger
- * /api/earnings/create:
- *   post:
- *     summary: Create earning transaction
- *     tags: [Earnings]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               amount:
- *                 type: number
- *               commission:
- *                 type: number
- *               gst:
- *                 type: number
- *               paymentGatewayFee:
- *                 type: number
- *               discounts:
- *                 type: number
- *               status:
- *                 type: string
- *               transactionDate:
- *                 type: string
- *     responses:
- *       200:
- *         description: Transaction created successfully
- *       500:
- *         description: Server error
- */
-router.post("/create", auth, requireRole("buyer","seller","admin","eventOwner","learner","jobSeeker"), earningController.createTransaction);
-
-
-/**
- * @swagger
  * /api/earnings/summary:
  *   get:
  *     summary: Get earnings summary
@@ -125,6 +87,6 @@ router.get(
  *       200:
  *         description: Withdrawal request submitted
  */
-router.post("/withdraw", auth, requireRole("buyer","seller","admin","instructor","eventOwner","learner","jobSeeker"), earningController.withdraw);
+router.post("/withdraw", auth, requireRole("seller", "instructor"), earningController.withdraw);
 
 module.exports = router;

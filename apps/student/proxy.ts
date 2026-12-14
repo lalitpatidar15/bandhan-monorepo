@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readTokenRole } from "./lib/session";
 
 const studentPublicRoutes = new Set(["/student", "/student/auth", "/student/login", "/student/courses"]);
 const instructorPublicRoutes = new Set(["/instructor", "/instructor/login"]);
@@ -27,8 +28,7 @@ export function proxy(request: NextRequest) {
   if (!role) return NextResponse.next();
 
   const token = request.cookies.get("bandhan_academy_token")?.value;
-  const sessionRole = request.cookies.get("bandhan_academy_role")?.value;
-  if (token && sessionRole === role) return NextResponse.next();
+  if (token && readTokenRole(token) === role) return NextResponse.next();
 
   const loginPath = role === "instructor" ? "/instructor/login" : "/student/auth";
   const loginUrl = new URL(loginPath, request.url);

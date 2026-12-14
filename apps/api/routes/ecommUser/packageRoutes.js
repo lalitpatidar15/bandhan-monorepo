@@ -1,4 +1,6 @@
 const router = require("express").Router();
+const auth = require("../../middlewares/auth.js");
+const { requireRole } = require("../../middlewares/role.js");
 const upload = require("../../middlewares/upload.js");
 const packagecontroller = require("../../controllers/ecommUser/packageController.js");
 
@@ -80,14 +82,14 @@ const packagecontroller = require("../../controllers/ecommUser/packageController
 //  *       500:
 //  *         description: Server error
 //  */
-router.post("/create", upload.array("images", 5), packagecontroller.createPackage);
+router.post("/create", auth, requireRole("admin"), upload.array("images", 5), packagecontroller.createPackage);
 
 router.get("/", packagecontroller.getAllPackages);
 router.get("/:id", packagecontroller.getPackageDetail);
 
-router.put("/update/:id", upload.array("images", 5), packagecontroller.updatePackage);
+router.put("/update/:id", auth, requireRole("admin"), upload.array("images", 5), packagecontroller.updatePackage);
 
-router.delete("/delete/:id", packagecontroller.deletePackage);
+router.delete("/delete/:id", auth, requireRole("admin"), packagecontroller.deletePackage);
 
 
 

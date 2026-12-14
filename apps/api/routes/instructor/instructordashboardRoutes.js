@@ -17,10 +17,10 @@ router.put("/:courseId/student/:studentId/progress",auth, requireRole("instructo
 
 router.get("/:courseId/student/:studentId",auth, requireRole("instructor"),instructordashboardController.getStudentDetails);
 
-router.get("/:courseId/reviews",instructordashboardController.getReviews);
+router.get("/:courseId/reviews",auth, requireRole("instructor"),instructordashboardController.getReviews);
 
-router.get("/:courseId/reviews/stats",instructordashboardController.getReviewStats);
+router.get("/:courseId/reviews/stats",auth, requireRole("instructor"),instructordashboardController.getReviewStats);
 
-router.put("/reply/:reviewId",instructordashboardController.replyReview);
+router.put("/reply/:reviewId",auth, requireRole("instructor"),instructordashboardController.replyReview);
 
 module.exports = router;

@@ -21,6 +21,9 @@ interface InventoryProduct {
   status?: string;
   sku?: string;
   rating?: number;
+  sales?: number;
+  orderCount?: number;
+  image?: string;
   sellerId?: string;
   createdAt?: string;
   updatedAt?: string;

@@ -8,7 +8,7 @@ import { PageHeader, Input, Badge, statusTone, Button } from '@bandhan/ui';
 export default function Merchants() {
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const { data: sellers = [], isLoading } = useGetSellersDetailedQuery();
+  const { data: sellers = [], isLoading, isError, refetch } = useGetSellersDetailedQuery();
   const [suspendSeller] = useSuspendSellerMutation();
 
   const filtered = sellers.filter((s) =>
@@ -41,7 +41,13 @@ export default function Merchants() {
         }
       />
 
-      {isLoading ? (
+      {isError ? (
+        <div className="bhn-empty">
+          <p className="bhn-empty-title">Could not load sellers</p>
+          <p className="bhn-empty-desc">Seller management data may be unavailable. Try again before assuming there are no sellers.</p>
+          <Button className="mt-3" variant="secondary" onClick={() => refetch()}>Retry</Button>
+        </div>
+      ) : isLoading ? (
         <div className="bhn-spinner-center"><div className="bhn-spinner" /></div>
       ) : filtered.length === 0 ? (
         <div className="bhn-empty">

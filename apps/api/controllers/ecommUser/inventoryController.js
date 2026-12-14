@@ -3,6 +3,12 @@ const cloudinary = require("../../config/cloudinary.js");
 const { normalizeImages, hasMinimumListingImages, listingMediaError } = require("../../utils/listingMedia.js");
 const { normalizeShippingFields, validateShippingForActive } = require("../../utils/shippingFields.js");
 
+const PUBLIC_PRODUCT_VISIBILITY = {
+  status: "active",
+  $or: [{ isPublished: true }, { isPublished: { $exists: false } }],
+  $and: [{ $or: [{ isApproved: true }, { isApproved: { $exists: false } }] }],
+};
+
 // == SELLER DASHBOARD: ADD PRODUCT ==
 exports.addProduct = async (req, res) => {
   try {
@@ -294,11 +300,18 @@ exports.addProductManagement = async (req, res) => {
 
 exports.saveDraft = async (req, res) => {
   try {
-    const product = await Product.findByIdAndUpdate(
-      req.params.id,
-      { status: "draft" },
+    const filter = req.user.role === "admin"
+      ? { _id: req.params.id }
+      : { _id: req.params.id, sellerId: req.user.id };
+    const product = await Product.findOneAndUpdate(
+      filter,
+      { status: "draft", isPublished: false },
       { new: true }
     );
+
+    if (!product) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
 
     res.json({
       success: true,
@@ -315,7 +328,19 @@ exports.saveDraft = async (req, res) => {
 
 exports.getProduct = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    let product = null;
+    if (req.user?.role === "admin") {
+      product = await Product.findById(req.params.id);
+    } else if (req.user?.role === "seller") {
+      product = await Product.findOne({ _id: req.params.id, sellerId: req.user.id });
+    }
+    if (!product) {
+      product = await Product.findOne({ _id: req.params.id, ...PUBLIC_PRODUCT_VISIBILITY });
+    }
+
+    if (!product) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
 
     res.json({
       success: true,
@@ -381,17 +406,34 @@ exports.getInventoryProducts = async (req, res) => {
 
 exports.updateStock = async (req, res) => {
   try {
-    const { stock } = req.body;
+    const stockValue = req.body?.stock;
+    const stock = Number(stockValue);
+    if (
+      stockValue === undefined ||
+      stockValue === null ||
+      stockValue === "" ||
+      !Number.isInteger(stock) ||
+      stock < 0
+    ) {
+      return res.status(400).json({ success: false, message: "Stock must be a non-negative whole number" });
+    }
 
     let status = "in_stock";
     if (stock === 0) status = "out_of_stock";
     else if (stock <= 10) status = "low_stock";
 
-    const product = await Product.findByIdAndUpdate(
-      req.params.id,
+    const filter = req.user.role === "admin"
+      ? { _id: req.params.id }
+      : { _id: req.params.id, sellerId: req.user.id };
+    const product = await Product.findOneAndUpdate(
+      filter,
       { stock, stockStatus: status },
       { new: true }
     );
+
+    if (!product) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
 
     res.json({ success: true, product });
 

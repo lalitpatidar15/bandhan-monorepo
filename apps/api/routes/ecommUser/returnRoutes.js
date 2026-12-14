@@ -138,6 +138,6 @@ router.put("/reject/:id", auth, requireRole("admin","seller"), returnController.
  *       200:
  *         description: Return refunded successfully
  */
-router.put("/refund/:id", auth, requireRole("admin","seller"), returnController.refundReturn);
+router.put("/refund/:id", auth, requireRole("admin"), returnController.refundReturn);
 
 module.exports = router;

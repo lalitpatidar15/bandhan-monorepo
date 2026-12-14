@@ -43,6 +43,24 @@ const PRODUCT_AVAILABILITY = new Set(["sale", "rent", "both"]);
 const ORDER_STATUSES = new Set(["pending", "confirmed", "completed", "cancelled"]);
 const PAYMENT_STATUSES = new Set(["pending", "authorized", "paid", "failed", "refunded", "partially_refunded"]);
 
+async function syncOrderRefundAccounting(payment, order, refundId, amount) {
+  if (!payment) return;
+  const orderIds = payment.fulfilledOrderIds?.length
+    ? payment.fulfilledOrderIds.map((entry) => entry?._id || entry)
+    : [order._id];
+  const relatedOrders = await Order.find({ _id: { $in: orderIds } })
+    .select("refundedAmount")
+    .lean();
+  const refundedSoFar = relatedOrders.reduce((sum, entry) => sum + Number(entry.refundedAmount || 0), 0);
+  payment.metadata = {
+    ...(payment.metadata?.toObject?.() || payment.metadata || {}),
+    refundedAmount: refundedSoFar,
+  };
+  payment.status = refundedSoFar >= Number(payment.totalAmount) - 0.01 ? "refunded" : "completed";
+  await payment.save();
+  await recordRefund({ paymentId: payment._id, orderId: order._id, amount, refundId });
+}
+
 function normalizeAvailability(value) {
   if (typeof value !== "string") return "sale";
 
@@ -267,24 +285,29 @@ exports.getDashboardStats = async (req, res) => {
 // ==================== USERS ====================
 exports.getUsers = async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const search = req.query.search || "";
+    const requestedPage = Number.parseInt(req.query.page, 10);
+    const requestedLimit = Number.parseInt(req.query.limit, 10);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0
+      ? Math.min(requestedLimit, 100)
+      : 20;
+    const search = String(req.query.search || "").trim();
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     const skip = (page - 1) * limit;
 
     const query = search
       ? {
           $or: [
-            { fullName: { $regex: search, $options: "i" } },
-            { email: { $regex: search, $options: "i" } }
+            { fullName: { $regex: escapedSearch, $options: "i" } },
+            { email: { $regex: escapedSearch, $options: "i" } }
           ]
         }
       : {};
 
     const [users, total] = await Promise.all([
       User.find(query)
-        .select("_id fullName email phone role status createdAt")
+        .select("_id fullName email phone role status emailVerified isProfileComplete createdAt")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit),
@@ -341,6 +364,7 @@ exports.createUser = async (req, res) => {
       phone: String(req.body.phone || "").trim(),
       role: req.body.role || "buyer",
       status: req.body.status || "active",
+      emailVerified: Boolean(req.body.emailVerified),
       isProfileComplete: Boolean(req.body.isProfileComplete ?? true),
       onboardingStep: Number(req.body.onboardingStep || 1),
     });
@@ -634,6 +658,33 @@ exports.refundOrder = async (req, res) => {
   try {
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    const requested = req.body.amount === undefined || req.body.amount === null || req.body.amount === ""
+      ? null
+      : Number(req.body.amount);
+    const amountRupees = requested !== null ? requested : Number(order.amount);
+    const reason = req.body.reason || "Admin initiated refund";
+    if (
+      order.razorpayRefundId &&
+      Number(order.lastRefundAmount) === amountRupees &&
+      order.lastRefundReason === reason
+    ) {
+      const completedPayment = await Payment.findOne({
+        transactionId: order.razorpayPaymentId,
+        orderId: order.razorpayOrderId,
+      }).populate("fulfilledOrderIds");
+      await syncOrderRefundAccounting(
+        completedPayment,
+        order,
+        order.razorpayRefundId,
+        Number(order.lastRefundAmount)
+      );
+      return res.json({
+        success: true,
+        refundId: order.razorpayRefundId,
+        alreadyProcessed: true,
+        message: "Refund was already processed",
+      });
+    }
     if (order.paymentStatus !== "paid") {
       return res.status(400).json({ success: false, message: "Only paid orders can be refunded" });
     }
@@ -649,9 +700,6 @@ exports.refundOrder = async (req, res) => {
     }).populate("fulfilledOrderIds");
     const relatedOrders = payment?.fulfilledOrderIds?.length ? payment.fulfilledOrderIds : [order];
     const isShared = relatedOrders.length > 1;
-    const requested = req.body.amount === undefined || req.body.amount === null || req.body.amount === ""
-      ? null
-      : Number(req.body.amount);
     if (isShared && !(requested > 0)) {
       return res.status(400).json({
         success: false,
@@ -662,36 +710,59 @@ exports.refundOrder = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid refund amount" });
     }
 
-    const amountRupees = requested !== null ? requested : Number(order.amount);
     const amountPaise = Math.round(amountRupees * 100);
-    const reason = req.body.reason || "Admin initiated refund";
-    const refund = await createRazorpayRefund(order.razorpayPaymentId, amountPaise, reason);
-    if (!refund) return res.status(500).json({ success: false, message: "Refund failed via Razorpay" });
-
-    order.paymentStatus = amountRupees >= Number(order.amount) - 0.01 ? "refunded" : "partially_refunded";
-    order.refundedAmount = amountRupees;
-    await order.save();
-
-    if (payment) {
-      const refundedSoFar = Number(payment.metadata?.refundedAmount || 0) + amountRupees;
-      payment.metadata = { ...(payment.metadata?.toObject?.() || payment.metadata || {}), refundedAmount: refundedSoFar };
-      payment.status = refundedSoFar >= Number(payment.totalAmount) - 0.01 ? "refunded" : "completed";
-      await payment.save();
+    const claimedOrder = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: "paid", refundProcessing: { $ne: true } },
+      { $set: { refundProcessing: true } },
+      { new: true }
+    );
+    if (!claimedOrder) {
+      const currentOrder = await Order.findById(order._id);
+      if (
+        currentOrder?.razorpayRefundId &&
+        Number(currentOrder.lastRefundAmount) === amountRupees &&
+        currentOrder.lastRefundReason === reason
+      ) {
+        return res.json({
+          success: true,
+          refundId: currentOrder.razorpayRefundId,
+          alreadyProcessed: true,
+          message: "Refund was already processed",
+        });
+      }
+      return res.status(409).json({ success: false, message: "A refund is already being processed for this order" });
     }
 
-    await recordRefund({ paymentId: payment?._id, orderId: order._id, amount: amountRupees });
+    const refund = await createRazorpayRefund(order.razorpayPaymentId, amountPaise, reason);
+    if (!refund) {
+      await Order.updateOne(
+        { _id: claimedOrder._id, refundProcessing: true },
+        { $set: { refundProcessing: false } }
+      );
+      return res.status(500).json({ success: false, message: "Refund failed via Razorpay" });
+    }
+
+    claimedOrder.paymentStatus = amountRupees >= Number(order.amount) - 0.01 ? "refunded" : "partially_refunded";
+    claimedOrder.refundedAmount = amountRupees;
+    claimedOrder.refundProcessing = false;
+    claimedOrder.razorpayRefundId = refund.id;
+    claimedOrder.lastRefundAmount = amountRupees;
+    claimedOrder.lastRefundReason = reason;
+    await claimedOrder.save();
+
+    await syncOrderRefundAccounting(payment, claimedOrder, refund.id, amountRupees);
 
     await AuditLog.create({
       userId: req.user?._id,
       userModel: "Admin",
       action: "refund_order",
       entity: "Order",
-      entityId: order._id,
-      changes: { paymentStatus: order.paymentStatus, refundId: refund.id, amount: amountRupees, reason },
+      entityId: claimedOrder._id,
+      changes: { paymentStatus: claimedOrder.paymentStatus, refundId: refund.id, amount: amountRupees, reason },
       ipAddress: req.ip,
       userAgent: req.get("user-agent") || "",
       status: "success",
-      details: `Refund processed for order ${order.orderId || order._id}, refund ID: ${refund.id}`,
+      details: `Refund processed for order ${claimedOrder.orderId || claimedOrder._id}, refund ID: ${refund.id}`,
     });
 
     return res.json({ success: true, refundId: refund.id, message: "Refund processed successfully" });
@@ -1705,7 +1776,7 @@ exports.updateSupportTicket = async (req, res) => {
 exports.getSellersWithReviews = async (req, res) => {
   try {
     const users = await User.find({ role: { $in: ["vendor", "seller", "merchant"] } })
-      .select("_id fullName email phone role accountStatus createdAt")
+      .select("_id fullName email phone role status createdAt")
       .sort({ createdAt: -1 });
 
     const sellerIds = users.map(u => u._id);
@@ -1751,7 +1822,7 @@ exports.getSellersWithReviews = async (req, res) => {
         email: u.email,
         phone: u.phone,
         role: u.role,
-        accountStatus: u.accountStatus || "active",
+        accountStatus: u.status === "inactive" ? "suspended" : "active",
         totalProducts: pc.count,
         totalSales: pc.totalSales || 0,
         totalOrders: oc.count,
@@ -1813,13 +1884,25 @@ exports.getSellerReviews = async (req, res) => {
 
 exports.suspendSeller = async (req, res) => {
   try {
+    if (!["active", "suspended"].includes(req.body?.status)) {
+      return res.status(400).json({ success: false, message: "Status must be active or suspended" });
+    }
+
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: "Seller not found" });
 
-    user.accountStatus = req.body.status || "suspended";
+    if (!["seller", "vendor", "merchant"].includes(user.role)) {
+      return res.status(404).json({ success: false, message: "Seller not found" });
+    }
+
+    user.status = req.body.status === "suspended" ? "inactive" : "active";
     await user.save();
 
-    res.json({ success: true, data: user, message: `Seller ${user.accountStatus}` });
+    res.json({
+      success: true,
+      data: { ...user.toObject(), accountStatus: req.body.status },
+      message: `Seller ${req.body.status}`,
+    });
   } catch (error) {
     console.error("Error in controllers/admin/adminController.js:", error);
 
@@ -1932,7 +2015,7 @@ exports.updateInstructorStatus = async (req, res) => {
 exports.getJobPostersWithJobs = async (req, res) => {
   try {
     const posters = await Recruiter.find()
-      .select("_id companyName companyEmail industry companySize profileCompleted websiteUrl createdAt")
+      .select("_id companyName companyEmail industry companySize profileCompleted websiteUrl accountStatus createdAt")
       .sort({ createdAt: -1 });
 
     const posterIds = posters.map(p => p._id);
@@ -1966,6 +2049,7 @@ exports.getJobPostersWithJobs = async (req, res) => {
         companySize: p.companySize,
         profileCompleted: p.profileCompleted,
         websiteUrl: p.websiteUrl,
+        accountStatus: p.accountStatus || "active",
         totalJobs: jc.count,
         activeJobs: jc.activeJobs,
         totalApplications: ac.count,
@@ -1997,15 +2081,17 @@ exports.getJobPosterJobs = async (req, res) => {
 
 exports.updateJobPosterStatus = async (req, res) => {
   try {
+    if (!["active", "banned"].includes(req.body?.status)) {
+      return res.status(400).json({ success: false, message: "Status must be active or banned" });
+    }
+
     const poster = await Recruiter.findById(req.params.id);
     if (!poster) return res.status(404).json({ success: false, message: "Job poster not found" });
 
-    if (req.body.status) {
-      poster.accountStatus = req.body.status;
-    }
+    poster.accountStatus = req.body.status;
     await poster.save();
 
-    res.json({ success: true, data: poster, message: "Job poster updated" });
+    res.json({ success: true, data: poster, message: `Job poster ${poster.accountStatus}` });
   } catch (error) {
     console.error("Error in controllers/admin/adminController.js:", error);
 

@@ -62,6 +62,9 @@ export default function OrdersPage() {
     const [statusFilter, setStatusFilter] = useState("All");
     const [dateFilter, setDateFilter] = useState("");
     const [orders, setOrders] = useState<Order[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [reloadKey, setReloadKey] = useState(0);
     const [selectedOrder, setSelectedOrder] = useState<OrderWithItems | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -79,6 +82,8 @@ export default function OrdersPage() {
 
     useEffect(() => {
         const loadOrders = async () => {
+            setIsLoading(true);
+            setLoadError(null);
             try {
                 const [ordersResponse, statsResponse] = await Promise.all([
                     apiGet<{ success: boolean; orders: Array<Record<string, unknown>> }>("/orders"),
@@ -212,12 +217,14 @@ export default function OrdersPage() {
             }
         } catch (error) {
             console.error("Failed to fetch orders", error);
-            setOrders([]);
+            setLoadError("Unable to load orders. Please retry before assuming there are no orders.");
+        } finally {
+            setIsLoading(false);
         }
     };
 
     loadOrders();
-    }, []);
+    }, [reloadKey]);
 
     const filteredOrders = useMemo(() => orders.filter((order) => {
 
@@ -243,7 +250,7 @@ export default function OrdersPage() {
         );
     }), [orders, searchTerm, statusFilter, dateFilter]);
 
-    const growthRate = useMemo(() => {
+    const confirmationRate = useMemo(() => {
         return stats.total > 0 ? ((stats.confirmed / stats.total) * 100).toFixed(1) : "0";
     }, [stats.total, stats.confirmed]);
 
@@ -511,11 +518,20 @@ export default function OrdersPage() {
                         title="Orders"
                         subtitle="Track, manage, and fulfill customer orders"
                         actions={
-                            <Button variant="secondary" onClick={exportToCSV}>
+                            <Button variant="secondary" onClick={exportToCSV} disabled={isLoading || Boolean(loadError)}>
                                 Export CSV
                             </Button>
                         }
                     />
+
+                    {loadError && (
+                        <Card className="mb-6">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <p role="alert" className="text-sm text-[var(--bhn-error-600)]">{loadError}</p>
+                                <Button variant="secondary" onClick={() => setReloadKey((key) => key + 1)}>Retry</Button>
+                            </div>
+                        </Card>
+                    )}
 
                     {/* Stats */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
@@ -523,27 +539,27 @@ export default function OrdersPage() {
                         {([
                             {
                                 name: "TOTAL ORDERS",
-                                value: String(stats.total),
+                                value: loadError ? "—" : String(stats.total),
                                 delta: null,
                             },
                             {
                                 name: "PENDING",
-                                value: String(stats.pending),
+                                value: loadError ? "—" : String(stats.pending),
                                 delta: null,
                             },
                             {
                                 name: "CONFIRMED",
-                                value: String(stats.confirmed),
+                                value: loadError ? "—" : String(stats.confirmed),
                                 delta: null,
                             },
                             {
                                 name: "COMPLETED",
-                                value: String(stats.completed),
+                                value: loadError ? "—" : String(stats.completed),
                                 delta: null,
                             },
                             {
                                 name: "CANCELLED",
-                                value: String(stats.cancelled),
+                                value: loadError ? "—" : String(stats.cancelled),
                                 delta: null,
                             },
                         ]).map((item, i) => (
@@ -624,8 +640,8 @@ export default function OrdersPage() {
                                 pageSizeOptions: [10, 25, 50],
                             }}
                             selectable={false}
-                            loading={false}
-                            emptyMessage="No orders found"
+                            loading={isLoading}
+                            emptyMessage={loadError ? "Orders unavailable" : "No orders found"}
                         />
 
                     </Card>
@@ -641,13 +657,11 @@ export default function OrdersPage() {
 
                                 <div>
                                     <h2 className="text-xl sm:text-2xl font-semibold text-[var(--bhn-brand-700)]">
-                                        Revenue Insights
+                                        Order Performance
                                     </h2>
 
                                     <p className="text-sm text-[var(--bhn-text-muted)] mt-2 max-w-md">
-                                        Your revenue has increased by {growthRate}% compared to last month.
-                                        Consider promoting your 'Photography' packages for the
-                                        upcoming event season.
+                                        {confirmationRate}% of your orders are confirmed. Review pending orders to keep fulfilment moving.
                                     </p>
                                 </div>
 
@@ -665,11 +679,11 @@ export default function OrdersPage() {
 
                                 <div className="text-left md:text-right">
                                     <p className="text-xl sm:text-2xl font-bold text-[var(--bhn-brand-700)]">
-                                        {growthRate}%
+                                        {confirmationRate}%
                                     </p>
 
                                     <p className="text-xs text-[var(--bhn-text-muted)] tracking-wider">
-                                        GROWTH RATE
+                                        CONFIRMED ORDERS
                                     </p>
                                 </div>
 

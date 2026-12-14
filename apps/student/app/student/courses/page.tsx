@@ -1,19 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Button from "@/components/common/Button";
 import StudentHeader from "@/components/common/StudentHeader";
 import { PageHeader, StatCard } from "@bandhan/ui";
 import { useGetCoursesQuery, useGetDashboardQuery } from "@/app/redux/services/courseApi";
 import { useRouter } from "next/navigation";
 import {
-  Award,
   BookOpen,
-  CheckCircle2,
   Clock3,
-  Flame,
   GraduationCap,
-  MessageCircle,
   Search,
   Sparkles,
   Star,
@@ -21,46 +17,94 @@ import {
   Trophy,
 } from "lucide-react";
 
+type CatalogCourse = {
+  _id?: string;
+  courseId?: string;
+  title: string;
+  thumbnail?: string;
+  image?: string;
+  instructor?: string | { fullName?: string };
+  author?: string;
+  totalReviews?: number;
+  reviews?: number;
+  price?: number;
+  oldPrice?: number | string;
+  duration?: string;
+  totalDuration?: string;
+  estimatedDuration?: string;
+  category?: string;
+  level?: string;
+  description?: string;
+  subtitle?: string;
+  rating?: number;
+  certificate?: boolean;
+};
+
+function isCatalogCourse(value: unknown): value is CatalogCourse {
+  return Boolean(
+    value &&
+      typeof value === "object" &&
+      "title" in value &&
+      typeof value.title === "string",
+  );
+}
+
+type ContinueCourse = {
+  _id: string;
+  title: string;
+  thumbnail?: string;
+  image?: string;
+  currentLesson?: string;
+  progress?: number;
+};
+
+function isContinueCourse(value: unknown): value is ContinueCourse {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    "_id" in value &&
+    typeof value._id === "string" &&
+    "title" in value &&
+    typeof value.title === "string",
+  );
+}
+
 export default function CoursesPage() {
   const router = useRouter();
   const [activeCategory, setActiveCategory] = useState("All Topics");
   const [activeLevel, setActiveLevel] = useState("All Levels");
   const [search, setSearch] = useState("");
-  const [categories, setCategories] = useState<string[]>(["All Topics"]);
   const [levels] = useState<string[]>(["All Levels", "Beginner", "Intermediate", "Advanced"]);
 
-  // Fetch courses from API
-  const { data: coursesData, isLoading, error } = useGetCoursesQuery({});
-  const { data: dashboardData } = useGetDashboardQuery(undefined);
+  const { data: coursesData, isLoading, error, refetch } = useGetCoursesQuery({});
+  const {
+    data: dashboardData,
+    isLoading: isDashboardLoading,
+    error: dashboardError,
+    refetch: refetchDashboard,
+  } = useGetDashboardQuery(undefined);
 
   const dashStats = dashboardData?.data;
-  const heroHours = dashStats?.totalLearningHours ?? 0;
-  const heroCourses = dashStats?.inProgressCourses ?? dashStats?.totalCourses ?? 0;
-  const heroGoal = dashStats?.completionRate ?? 0;
+  const statsAvailable = !isDashboardLoading && !dashboardError && Boolean(dashStats);
+  const totalCourses = statsAvailable ? dashStats?.totalCourses ?? 0 : "—";
+  const inProgressCourses = statsAvailable ? dashStats?.inProgressCourses ?? 0 : "—";
+  const completionRate = statsAvailable ? dashStats?.completionRate ?? 0 : "—";
+  const completedCourses = statsAvailable ? dashStats?.completedCourses ?? 0 : "—";
 
-  useEffect(() => {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL;
-    if (apiBase) {
-      fetch(`${apiBase}/student/page-resources`)
-        .then(res => res.json())
-        .then(json => {
-          if (json?.success && json?.data) {
-            setCategories(json.data.categories || ["All Topics"]);
-          }
-        })
-        .catch(() => {});
-    }
-  }, []);
-  
-  // Extract courses array from response (handle both array and object responses)
-  const courses = Array.isArray(coursesData)
+  const coursePayload: unknown = Array.isArray(coursesData)
     ? coursesData
     : (coursesData?.data?.courses || coursesData?.courses || coursesData?.data || []);
+  const courses: CatalogCourse[] = Array.isArray(coursePayload)
+    ? coursePayload.filter(isCatalogCourse)
+    : [];
 
-  const normalizedCourses = courses.map((course: any) => ({
+  const normalizedCourses = courses.map((course) => ({
     ...course,
     image: course.thumbnail || course.image || undefined,
-    instructorName: course.instructor?.fullName || course.instructor || "Unknown",
+    instructorName:
+      typeof course.instructor === "string"
+        ? course.instructor
+        : course.instructor?.fullName || "Unknown",
     courseId: course._id || course.courseId || "",
     reviews: course.totalReviews ?? course.reviews ?? 0,
     price: course.price ?? 0,
@@ -68,11 +112,25 @@ export default function CoursesPage() {
     duration: course.duration || course.totalDuration || course.estimatedDuration || "",
     category: course.category || "",
   }));
+  const categoryPayload: unknown = coursesData?.data?.filters?.categories;
+  const categories = useMemo(
+    () => {
+      const availableCategories = Array.isArray(categoryPayload)
+        ? categoryPayload.filter(
+            (category): category is string =>
+              typeof category === "string" && Boolean(category.trim()),
+          )
+        : normalizedCourses.map((course) => course.category).filter(Boolean);
+
+      return ["All Topics", ...new Set(availableCategories.sort())];
+    },
+    [categoryPayload, normalizedCourses],
+  );
 
   const filteredCourses = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
-    return normalizedCourses.filter((course: any) => {
+    return normalizedCourses.filter((course) => {
       const matchesCategory =
         activeCategory === "All Topics" ||
         course.category?.toLowerCase() === activeCategory.toLowerCase();
@@ -84,6 +142,7 @@ export default function CoursesPage() {
       const matchesSearch =
         !normalizedSearch ||
         [course.title, course.author, course.instructorName, course.category, course.description, course.subtitle]
+          .filter((value): value is string => typeof value === "string")
           .join(" ")
           .toLowerCase()
           .includes(normalizedSearch);
@@ -92,8 +151,15 @@ export default function CoursesPage() {
     });
   }, [activeCategory, activeLevel, search, normalizedCourses]);
 
-  const featuredCourse = normalizedCourses[0];
-  const continueCourse = normalizedCourses[1];
+  const continueCourse = Array.isArray(dashStats?.continueLearning)
+    ? dashStats.continueLearning.find(
+        (course: unknown): course is ContinueCourse =>
+          isContinueCourse(course) && Number(course.progress) < 100,
+      )
+    : undefined;
+  const continueProgress = continueCourse && Number.isFinite(Number(continueCourse.progress))
+    ? Math.max(0, Math.min(100, Number(continueCourse.progress)))
+    : null;
 
   // Loading state
   if (isLoading) {
@@ -114,6 +180,9 @@ export default function CoursesPage() {
         <StudentHeader />
         <div className="mx-auto max-w-7xl px-4 py-8 text-center">
           <p className="text-lg text-[var(--bhn-error-600)]">Failed to load courses. Please try again.</p>
+          <Button className="mt-4" variant="outline" onClick={() => refetch()}>
+            Retry
+          </Button>
         </div>
       </main>
     );
@@ -127,7 +196,7 @@ export default function CoursesPage() {
         {/* PAGE HEADER */}
         <PageHeader
           title="Student Dashboard"
-          subtitle="Build your next skill with focused tests and guided courses."
+          subtitle="Build your skills with expert-led courses and clear learning progress."
           actions={
             <Button
               variant="outline"
@@ -141,24 +210,24 @@ export default function CoursesPage() {
         {/* STATS */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 mb-6">
           <StatCard
-            label="Hours learned"
-            value={heroHours}
-            icon={<Clock3 size={18} />}
+            label="Courses enrolled"
+            value={String(totalCourses)}
+            icon={<BookOpen size={18} />}
             accent
           />
           <StatCard
-            label="Courses active"
-            value={heroCourses}
+            label="Courses in progress"
+            value={String(inProgressCourses)}
             icon={<BookOpen size={18} />}
           />
           <StatCard
-            label="Weekly goal"
-            value={`${heroGoal}%`}
+            label="Completion rate"
+            value={completionRate === "—" ? "—" : `${completionRate}%`}
             icon={<Target size={18} />}
           />
           <StatCard
-            label="Certificates"
-            value={dashStats?.completedCourses ?? 0}
+            label="Courses completed"
+            value={String(completedCourses)}
             icon={<GraduationCap size={18} />}
           />
         </div>
@@ -171,10 +240,10 @@ export default function CoursesPage() {
               Personalized learning dashboard
             </p>
             <h1 className="mt-4 max-w-3xl text-3xl font-bold leading-tight tracking-[-0.025em] text-[var(--bhn-text)] sm:text-4xl">
-              Build your next skill with focused tests and guided courses.
+              Build your next skill with courses that move you forward.
             </h1>
             <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--bhn-text-muted)] sm:text-base">
-              Learn from expert mentors, continue your saved courses, and practice with focused tests from one place.
+              Find a course, continue your enrolled learning, and manage your saved courses from one place.
             </p>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -193,9 +262,9 @@ export default function CoursesPage() {
 
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {[
-                [String(heroHours), "Hours learned"],
-                [String(heroCourses), "Courses active"],
-                [`${heroGoal}%`, "Weekly goal"],
+                [String(totalCourses), "Courses enrolled"],
+                [String(inProgressCourses), "Courses in progress"],
+                [completionRate === "—" ? "—" : `${completionRate}%`, "Completion rate"],
               ].map(([value, label]) => (
                 <div key={label} className="border-l-2 border-[var(--bhn-brand-200)] pl-4">
                   <p className="text-2xl font-semibold text-[var(--bhn-text)]">{value}</p>
@@ -205,28 +274,51 @@ export default function CoursesPage() {
             </div>
           </div>
 
-          <aside className="rounded-2xl border border-[var(--bhn-border)] bg-[var(--bhn-surface)] p-5">
+          <aside id="continue-learning" className="rounded-2xl border border-[var(--bhn-border)] bg-[var(--bhn-surface)] p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-semibold">Continue Learning</h2>
-              <Flame className="text-[var(--bhn-brand-700)] dark:text-[var(--bhn-brand-400)]" size={22} />
+              <BookOpen className="text-[var(--bhn-brand-700)] dark:text-[var(--bhn-brand-400)]" size={22} />
             </div>
-            {continueCourse ? (
+            {isDashboardLoading ? (
+              <p className="mt-5 rounded-2xl bg-[var(--bhn-surface-2)] p-4 text-sm text-[var(--bhn-text-muted)]">
+                Loading your learning activity…
+              </p>
+            ) : dashboardError ? (
+              <div className="mt-5 rounded-2xl bg-[var(--bhn-surface-2)] p-4 text-center">
+                <p className="text-sm text-[var(--bhn-text-muted)]">Your learning activity could not be loaded.</p>
+                <Button onClick={() => refetchDashboard()} className="mt-4 w-full">
+                  Retry
+                </Button>
+              </div>
+            ) : continueCourse ? (
               <>
                 <img
-                  src={continueCourse.image}
+                  src={String(continueCourse.thumbnail || continueCourse.image || "/Container3.png")}
                   alt={continueCourse.title}
                   className="mt-5 h-40 w-full rounded-2xl object-cover"
                 />
                 <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bhn-brand-700)] dark:text-[var(--bhn-brand-400)]">
-                  {continueCourse.category}
+                  Continue learning
                 </p>
                 <h3 className="mt-2 text-lg font-semibold leading-6">{continueCourse.title}</h3>
-                <p className="mt-2 text-sm text-[var(--bhn-text-muted)] dark:text-[var(--bhn-text-soft)]">Lesson {continueCourse.currentLesson ?? 6} of {continueCourse.totalLessons ?? 18} • {continueCourse.progress ?? 42}% completed</p>
-<div className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--bhn-border)] dark:bg-[var(--bhn-neutral-900)]">
-                   <div className="h-full rounded-full bg-[var(--bhn-brand-600)] dark:bg-[var(--bhn-brand-400)]" style={{ width: `${continueCourse.progress ?? 42}%` }} />
-                 </div>
+                <p className="mt-2 text-sm text-[var(--bhn-text-muted)] dark:text-[var(--bhn-text-soft)]">
+                  {continueCourse.currentLesson ? `Continue from: ${continueCourse.currentLesson}` : "Resume where you left off"}
+                  {continueProgress !== null ? ` · ${continueProgress}% completed` : ""}
+                </p>
+                {continueProgress !== null && (
+                  <div
+                    className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--bhn-border)] dark:bg-[var(--bhn-neutral-900)]"
+                    role="progressbar"
+                    aria-label={`${continueCourse.title} completion`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={continueProgress}
+                  >
+                    <div className="h-full rounded-full bg-[var(--bhn-brand-600)] dark:bg-[var(--bhn-brand-400)]" style={{ width: `${continueProgress}%` }} />
+                  </div>
+                )}
                 <Button
-                  onClick={() => router.push(`/student/course-player/${continueCourse.courseId}`)}
+                  onClick={() => router.push(`/student/course-player/${continueCourse._id}`)}
                   className="mt-5 w-full"
                 >
                   Resume Course
@@ -247,18 +339,22 @@ export default function CoursesPage() {
         </div>
 
         {/* QUICK ACTIONS */}
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
-            { title: "Practice Tests", text: "Attempt timed quizzes and drills", icon: Target, target: "practice-tests" },
-            { title: "Doubt Support", text: "Ask questions and track answers", icon: MessageCircle, target: "recommended-courses" },
-            { title: "Learning Paths", text: "Follow role-based roadmaps", icon: Trophy, target: "learning-paths" },
+            { title: "My Courses", text: "Review your enrolled learning", icon: GraduationCap, href: "/student/mycourse" },
+            { title: "Explore Courses", text: "Find a course to build your skills", icon: Target, href: "#recommended-courses" },
+            { title: "Saved Courses", text: "Open courses on your wishlist", icon: Trophy, href: "/student/wishlist" },
           ].map((item) => {
             const Icon = item.icon;
 
             return (
               <button
                 key={item.title}
-                onClick={() => document.getElementById(item.target)?.scrollIntoView({ behavior: "smooth" })}
+                onClick={() =>
+                  item.href.startsWith("#")
+                    ? document.getElementById(item.href.slice(1))?.scrollIntoView({ behavior: "smooth" })
+                    : router.push(item.href)
+                }
                 className="bhn-card bhn-card-hover p-5 text-left"
               >
                 <div className="bhn-icon-tile">
@@ -307,13 +403,6 @@ export default function CoursesPage() {
                 ))}
               </div>
 
-              <div className="rounded-2xl bg-[var(--bhn-surface-2)] dark:bg-[var(--bhn-neutral-900)] p-4">
-                <p className="flex items-center gap-2 text-sm font-semibold">
-                  <Award size={16} />
-                  Weekly Goal
-                </p>
-                <p className="mt-2 text-sm text-[var(--bhn-text-muted)] dark:text-[var(--bhn-text-soft)]">Complete 3 lessons this week to keep your streak.</p>
-              </div>
             </div>
           </aside>
 
@@ -347,7 +436,7 @@ export default function CoursesPage() {
             
             <div className="mt-5 grid gap-5 md:grid-cols-2">
               
-              {filteredCourses.map((course: any, idx: string) => (
+              {filteredCourses.map((course, idx) => (
                 <article
                   key={course?.courseId || course?._id || idx}
                   className="bhn-card bhn-card-hover overflow-hidden"
@@ -361,28 +450,36 @@ export default function CoursesPage() {
                   )}
                   <div className="p-5">
                     <span className="bhn-badge bhn-badge-brand uppercase">
-                      {course.category}
+                      {course.category || "Course"}
                     </span>
                     <h3 className="mt-2 min-h-[52px] text-lg font-semibold leading-6">{course.title}</h3>
                     <p className="mt-2 text-sm text-[var(--bhn-text-muted)]">{course.instructorName}</p>
                     <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-[var(--bhn-text-muted)]">
                       <span className="flex items-center gap-1">
                         <Star size={15} className="fill-[var(--bhn-warning-500)] text-[var(--bhn-warning-500)]" />
-                        {course.rating} ({course.reviews ?? course.totalReviews ?? "240 reviews"})
+                        {Number.isFinite(Number(course.rating)) && Number(course.rating) > 0
+                          ? Number(course.rating).toFixed(1)
+                          : "New course"}
+                        {" "}
+                        ({course.reviews ? `${course.reviews} reviews` : "No reviews yet"})
                       </span>
                       <span className="flex items-center gap-1">
                         <Clock3 size={15} />
-                        {course.duration}
+                        {course.duration || "Duration not listed"}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <BookOpen size={15} />
-                        Certificate
-                      </span>
+                      {course.certificate && (
+                        <span className="flex items-center gap-1">
+                          <BookOpen size={15} />
+                          Certificate included
+                        </span>
+                      )}
                     </div>
                     <div className="mt-5 flex items-center justify-between gap-4">
                       <div>
-                        <p className="text-xl font-bold text-[var(--bhn-brand-600)]">{course.price}</p>
-                        <p className="text-xs text-[var(--bhn-text-soft)] line-through">{course.oldPrice}</p>
+                        <p className="text-xl font-bold text-[var(--bhn-brand-600)]">₹{Number(course.price || 0).toLocaleString("en-IN")}</p>
+                        {course.oldPrice && (
+                          <p className="text-xs text-[var(--bhn-text-soft)] line-through">{course.oldPrice}</p>
+                        )}
                       </div>
                       <div className="flex gap-2">
                         <Button

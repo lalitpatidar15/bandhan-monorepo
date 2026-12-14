@@ -75,6 +75,10 @@ const orderSchema = new mongoose.Schema(
     amount: Number,
 
     refundedAmount: { type: Number, default: 0 },
+    refundProcessing: { type: Boolean, default: false },
+    razorpayRefundId: { type: String, default: "" },
+    lastRefundAmount: { type: Number, default: 0 },
+    lastRefundReason: { type: String, default: "" },
 
     orderId: String,
 

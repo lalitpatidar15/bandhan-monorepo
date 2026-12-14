@@ -311,6 +311,10 @@ exports. userPath = async (req, res) => {
 exports.updateUser = async (req, res) => {
   try {
     const { id } = req.params;
+    if (req.user.role !== "admin" && String(req.user.id) !== String(id)) {
+      return res.status(403).json({ success: false, message: "You can only update your own account" });
+    }
+
     const allowedFields = ["name", "phone", "email", "profileImage", "bio", "address"];
     
     const updates = {};

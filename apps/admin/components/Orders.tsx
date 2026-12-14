@@ -20,7 +20,7 @@ export default function Orders() {
   const [refundOrderId, setRefundOrderId] = useState<string | null>(null);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
-  const { data: orders = [], refetch } = useGetOrdersQuery({ search: searchTerm || undefined, status: statusFilter || undefined, paymentStatus: paymentFilter || undefined, type: typeFilter || undefined, from: from || undefined, to: to || undefined });
+  const { data: orders = [], isLoading, isError, refetch } = useGetOrdersQuery({ search: searchTerm || undefined, status: statusFilter || undefined, paymentStatus: paymentFilter || undefined, type: typeFilter || undefined, from: from || undefined, to: to || undefined });
   const [updateOrder, { isLoading: saving }] = useUpdateOrderMutation();
   const [createShipment, { isLoading: creatingShipment }] = useCreateShiprocketShipmentMutation();
   const [assignAwb, { isLoading: assigningAwb }] = useAssignShiprocketAwbMutation();
@@ -76,7 +76,7 @@ export default function Orders() {
       toast.success('Refund processed successfully');
       closeRefundModal();
       await refetch();
-    } catch (error) {
+    } catch {
       toast.error('Failed to process refund');
     }
   };
@@ -149,6 +149,15 @@ export default function Orders() {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="text-xs text-[var(--bhn-text-muted)]">From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="admin-input mt-1 w-full" /></label><label className="text-xs text-[var(--bhn-text-muted)]">To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="admin-input mt-1 w-full" /></label></div>
       </div>
 
+      {isError ? (
+        <div className="bhn-empty">
+          <p className="bhn-empty-title">Could not load orders</p>
+          <p className="bhn-empty-desc">Order and refund operations may be unavailable. Try again before assuming there are no orders.</p>
+          <Button className="mt-3" variant="secondary" onClick={() => refetch()}>Retry</Button>
+        </div>
+      ) : isLoading ? (
+        <div className="card py-8 text-center text-sm text-[var(--bhn-text-muted)]">Loading orders...</div>
+      ) : (
       <div className="card overflow-x-auto">
         <table className="admin-table">
           <thead>
@@ -198,6 +207,7 @@ export default function Orders() {
           </tbody>
         </table>
       </div>
+      )}
 
       <Modal open={!!refundOrderId} onClose={closeRefundModal} title="Process Refund" size="sm">
         <div className="space-y-4">

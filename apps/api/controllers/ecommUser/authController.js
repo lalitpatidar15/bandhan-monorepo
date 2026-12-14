@@ -63,9 +63,10 @@ function fetchJson(url) {
       res.on("data", (chunk) => { data += chunk; });
       res.on("end", () => {
         try { resolve(JSON.parse(data)); }
-        catch {
-          console.error("Error in controllers/ecommUser/authController.js:", err);
- reject(new Error("Invalid JSON response")); }
+        catch (error) {
+          console.error("Error in controllers/ecommUser/authController.js:", error);
+          reject(new Error("Invalid JSON response"));
+        }
       });
     }).on("error", reject);
   });
@@ -76,8 +77,8 @@ async function verifyGoogleToken(idToken) {
     const payload = await fetchJson(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
     if (payload.error || !payload.sub) return null;
     return { socialId: payload.sub, email: payload.email, fullName: payload.name, verifiedEmail: payload.email_verified === "true" };
-  } catch {
-    console.error("Error in controllers/ecommUser/authController.js:", err);
+  } catch (error) {
+    console.error("Error in controllers/ecommUser/authController.js:", error);
 
     return null;
   }
@@ -88,8 +89,8 @@ async function verifyFacebookToken(accessToken) {
     const payload = await fetchJson(`https://graph.facebook.com/me?access_token=${encodeURIComponent(accessToken)}&fields=id,email,name`);
     if (payload.error || !payload.id) return null;
     return { socialId: payload.id, email: payload.email || "", fullName: payload.name || "" };
-  } catch {
-    console.error("Error in controllers/ecommUser/authController.js:", err);
+  } catch (error) {
+    console.error("Error in controllers/ecommUser/authController.js:", error);
 
     return null;
   }
@@ -101,50 +102,7 @@ exports.saveRegistration = async (req, res) => {
     const { id } = req.params;
 
     if (!id) {
-      const { email, role, fullName, phone, password } = req.body;
-      const accountRole = role === "seller" ? "seller" : "buyer";
-
-      if (!email) {
-        return res.status(400).json({
-          success: false,
-          message: "Email is required",
-        });
-      }
-
-      if (email && !EMAIL_REGEX.test(email)) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid email format",
-        });
-      }
-
-      const existingUser = await User.findOne({ email: email.toLowerCase() });
-
-      if (existingUser) {
-        return res.status(400).json({
-          success: false,
-          message: "User already exists",
-        });
-      }
-
-      if (password && validatePassword(password).length > 0) {
-        return res.status(400).json({ success: false, message: validatePassword(password)[0] });
-      }
-
-      const user = await User.create({
-        email: email.toLowerCase(),
-        role: accountRole,
-        ...(fullName ? { fullName } : {}),
-        ...(phone ? { phone } : {}),
-        ...(password ? { password: await bcrypt.hash(password, 10), isProfileComplete: true } : { isProfileComplete: false }),
-      });
-
-      return res.status(201).json({
-        success: true,
-        id: user._id,
-        registrationId: user._id,
-        message: password ? "Registration completed" : "User registered",
-      });
+      return res.status(400).json({ success: false, message: "A seller account ID is required" });
     }
 
     const user = await User.findById(id);
@@ -156,56 +114,73 @@ exports.saveRegistration = async (req, res) => {
       });
     }
 
-    const {
-      fullName,
-      phone,
-      password,
-      confirmPassword,
-    } = req.body;
+    if (req.user.role !== "seller" || String(req.user.id) !== String(user._id) || user.role !== "seller") {
+      return res.status(403).json({ success: false, message: "You can only complete your own seller profile" });
+    }
 
-    if (
-      !fullName ||
-      !phone ||
-      !password ||
-      !confirmPassword 
-    ) {
+    if (user.status === "inactive") {
+      return res.status(403).json({ success: false, message: "Account is deactivated" });
+    }
+
+    if (user.isProfileComplete) {
+      return res.status(409).json({ success: false, message: "Registration is already complete" });
+    }
+
+    const fullName = String(req.body?.fullName || "").trim();
+    const phone = String(req.body?.phone || "").trim();
+    const address = String(req.body?.address || "").trim();
+    const gstNumber = String(req.body?.gstNumber || "").trim().toUpperCase();
+    const password = String(req.body?.password || "");
+    const confirmPassword = String(req.body?.confirmPassword || "");
+
+    if (!fullName || !phone || !address || !gstNumber) {
       return res.status(400).json({
         success: false,
         message: "All fields are required",
       });
     }
 
-    const passwordErrors = validatePassword(password);
-    if (passwordErrors.length > 0) {
-      return res.status(400).json({
-        success: false,
-        message: passwordErrors[0],
-      });
+    const updates = { fullName, phone, address, gstNumber, isProfileComplete: true };
+    if (password || confirmPassword) {
+      if (!password || !confirmPassword) {
+        return res.status(400).json({ success: false, message: "Both password fields are required" });
+      }
+      const passwordErrors = validatePassword(password);
+      if (passwordErrors.length > 0) {
+        return res.status(400).json({ success: false, message: passwordErrors[0] });
+      }
+      if (password !== confirmPassword) {
+        return res.status(400).json({ success: false, message: "Password mismatch" });
+      }
+      updates.password = await bcrypt.hash(password, 10);
     }
 
-    if (password !== confirmPassword) {
-      return res.status(400).json({
-        success: false,
-        message: "Password mismatch",
-      });
+    if (req.file) {
+      const uploadedProfileImage = await cloudinary.uploader.upload(req.file.path, { folder: "profiles" });
+      updates.profileImage = uploadedProfileImage.secure_url;
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const updatedUser = await User.findByIdAndUpdate(
-      id,
-      {
-        fullName,
-        phone,
-        password: hashedPassword,    
-        isProfileComplete: true,
-      },
-      { new: true }
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: id, isProfileComplete: { $ne: true } },
+      { $set: updates },
+      { new: true, runValidators: true }
     );
+
+    if (!updatedUser) {
+      return res.status(409).json({ success: false, message: "Registration is already complete" });
+    }
+
+    const token = jwt.sign(
+      { id: updatedUser._id, role: updatedUser.role || "buyer" },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+    setAuthCookie(res, token);
 
     return res.json({
       success: true,
       message: "Registration completed",
+      token,
       user: {
         id: updatedUser._id,
         _id: updatedUser._id,
@@ -213,6 +188,9 @@ exports.saveRegistration = async (req, res) => {
         fullName: updatedUser.fullName || "",
         email: updatedUser.email,
         phone: updatedUser.phone || "",
+        address: updatedUser.address || "",
+        gstNumber: updatedUser.gstNumber || "",
+        profileImage: updatedUser.profileImage || "",
         role: updatedUser.role
       },
     });
@@ -316,7 +294,7 @@ exports.exchangeSsoCode = async (req, res) => {
 
     const Model = portalModels[grant.subjectModel];
     const user = Model ? await Model.findById(grant.userId) : null;
-    if (!user || user.status === "inactive" || user.accountStatus === "blocked" || accountRole(user) !== role) return res.status(401).json({ success: false, message: "Account is not available" });
+    if (!user || user.status === "inactive" || ["blocked", "suspended", "banned"].includes(user.accountStatus) || accountRole(user) !== role) return res.status(401).json({ success: false, message: "Account is not available" });
 
     const token = jwt.sign({ id: user._id, role }, process.env.JWT_SECRET, { expiresIn: "7d" });
     setAuthCookie(res, token);
@@ -648,8 +626,8 @@ exports.resetPassword = async (req, res) => {
       let decoded;
       try {
         decoded = jwt.verify(resetToken, process.env.JWT_SECRET);
-      } catch {
-        console.error("Error in controllers/ecommUser/authController.js:", err);
+      } catch (error) {
+        console.error("Error in controllers/ecommUser/authController.js:", error);
 
         return res.status(401).json({ success: false, message: "Invalid or expired reset token" });
       }

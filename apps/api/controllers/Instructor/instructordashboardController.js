@@ -6,6 +6,10 @@ const ReviewInstructor = require("../../models/student/ReviewInstructor.js");
 const Student = require("../../models/student/Student.js");
 const StudentCourseProgress =require("../../models/student/StudentCourseProgress.js");
 
+async function findOwnedCourse(courseId, instructorId) {
+  return Course.findOne({ _id: courseId, instructorId }).select("_id").lean();
+}
+
 // ====== instructor overview (all courses) =====
 exports.getInstructorOverview = async (req, res) => {
   try {
@@ -33,24 +37,17 @@ exports.getInstructorOverview = async (req, res) => {
 exports.getInstructorDashboard =async(req,res)=>{
 try{
 
+const course = await findOwnedCourse(req.params.courseId, req.user.id);
+if (!course) {
+  return res.status(404).json({ success: false, message: "Course not found" });
+}
+
 const performance =
 await CoursePerformance.findOne({
     courseId:req.params.courseId
 });
 
 if(!performance){
-  const course = await Course.findOne({
-    _id: req.params.courseId,
-    instructorId: req.user.id,
-  });
-
-  if (!course) {
-    return res.status(404).json({
-      success: false,
-      message: "Course not found"
-    });
-  }
-
   return res.status(200).json({
     success: true,
     data: {
@@ -177,6 +174,11 @@ message: "Server error"
 // ===student tracking progress ==
 exports.getStudentProgress =async(req,res)=>{
 try{
+
+const course = await findOwnedCourse(req.params.courseId, req.user.id);
+if (!course) {
+  return res.status(404).json({ success: false, message: "Course not found" });
+}
 
 const page =
 Number(req.query.page) || 1;
@@ -322,6 +324,11 @@ message: "Server error"
 exports.updateStudentProgress =async(req,res)=>{
 try{
 
+const course = await findOwnedCourse(req.params.courseId, req.user.id);
+if (!course) {
+  return res.status(404).json({ success: false, message: "Course not found" });
+}
+
 const student =
 await StudentCourseProgress
 .findOne({
@@ -392,6 +399,11 @@ message: "Server error"
 exports.getStudentDetails =async(req,res)=>{
 try{
 
+const course = await findOwnedCourse(req.params.courseId, req.user.id);
+if (!course) {
+  return res.status(404).json({ success: false, message: "Course not found" });
+}
+
 const student =
 await StudentCourseProgress
 .findOne({
@@ -434,6 +446,10 @@ exports.getReviews = async (req, res) => {
   try {
 
     const { courseId } = req.params;
+    const course = await findOwnedCourse(courseId, req.user.id);
+    if (!course) {
+      return res.status(404).json({ success: false, message: "Course not found" });
+    }
 
     const reviews =
       await ReviewInstructor.find({
@@ -467,6 +483,10 @@ exports.getReviewStats = async (req, res) => {
   try {
 
     const { courseId } = req.params;
+    const course = await findOwnedCourse(courseId, req.user.id);
+    if (!course) {
+      return res.status(404).json({ success: false, message: "Course not found" });
+    }
 
     const reviews =
       await ReviewInstructor.find({
@@ -542,13 +562,21 @@ exports.replyReview = async (req, res) => {
   try {
 
     const { reviewId } = req.params;
-
     const { instructorResponse } =
       req.body;
 
-    const review =
-      await ReviewInstructor.findByIdAndUpdate(
-        reviewId,
+    const existingReview = await ReviewInstructor.findById(reviewId).select("courseId");
+    if (!existingReview) {
+      return res.status(404).json({ success: false, message: "Review not found" });
+    }
+
+    const course = await findOwnedCourse(existingReview.courseId, req.user.id);
+    if (!course) {
+      return res.status(404).json({ success: false, message: "Review not found" });
+    }
+
+    const review = await ReviewInstructor.findOneAndUpdate(
+        { _id: reviewId, courseId: course._id },
         {
           instructorResponse
         },

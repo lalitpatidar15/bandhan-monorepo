@@ -43,6 +43,18 @@ function formatCurrency(value: number) {
   return `₹${Number(value || 0).toLocaleString('en-IN')}`;
 }
 
+function getErrorMessage(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  if ("data" in error && error.data && typeof error.data === "object" && "message" in error.data) {
+    const message = (error.data as { message?: unknown }).message;
+    if (typeof message === "string" && message) return message;
+  }
+  if ("message" in error && typeof error.message === "string" && error.message) {
+    return error.message;
+  }
+  return undefined;
+}
+
 export default function CheckoutPage() {
   const router = useRouter();
   const [paymentMethod, setPaymentMethod] = useState("card");
@@ -59,7 +71,13 @@ export default function CheckoutPage() {
 
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const { data: checkoutData, isLoading: cartLoading, isError: quoteError, refetch: refetchQuote } = useGetCheckoutQuoteQuery();
+  const {
+    data: checkoutData,
+    isLoading: cartLoading,
+    isError: quoteError,
+    error: quoteFailure,
+    refetch: refetchQuote,
+  } = useGetCheckoutQuoteQuery();
   const [triggerGetPaymentKey] = useLazyGetPaymentKeyQuery();
   const [createPaymentOrder] = useCreatePaymentOrderMutation();
   const [verifyPayment] = useVerifyPaymentMutation();
@@ -185,37 +203,34 @@ export default function CheckoutPage() {
         description: `Order Payment`,
         order_id: orderData.order.id,
         handler: async (response: RazorpayVerificationRequest) => {
-          const verifyData = await verifyPayment(response).unwrap();
-          if (verifyData.success) {
-            try {
-              const orderResult = await createUserOrder({
-                shippingAddress: address,
-                razorpayOrderId: response.razorpay_order_id,
-                razorpayPaymentId: response.razorpay_payment_id,
-              }).unwrap();
+          let paymentVerified = false;
+          try {
+            const verifyData = await verifyPayment(response).unwrap();
+            if (!verifyData.success) throw new Error("Payment verification failed");
+            paymentVerified = true;
 
-              const orderIds = (orderResult.orders?.length ? orderResult.orders : [orderResult.order])
-                .map((order) => order?._id)
-                .filter((orderId): orderId is string => Boolean(orderId));
-              if (!orderIds.length) throw new Error("The order was created without an order ID");
-              const params = new URLSearchParams({
-                orderId: orderIds[0],
-                orderIds: orderIds.join(","),
-              });
-              router.push(`/confirmation?${params.toString()}`);
-              return;
-            } catch (orderError: unknown) {
-              console.error("Order creation failed:", orderError);
-              const message = orderError && typeof orderError === 'object' && 'data' in orderError
-                ? (orderError.data as { message?: string } | undefined)?.message
-                : orderError instanceof Error ? orderError.message : undefined;
-              alert(message || "Order could not be created. Please contact support.");
-              setLoading(false);
-              return;
-            }
+            const orderResult = await createUserOrder({
+              shippingAddress: address,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+            }).unwrap();
 
-          } else {
-            alert("Payment verification failed");
+            const orderIds = (orderResult.orders?.length ? orderResult.orders : [orderResult.order])
+              .map((order) => order?._id)
+              .filter((orderId): orderId is string => Boolean(orderId));
+            if (!orderIds.length) throw new Error("The order was created without an order ID");
+            const params = new URLSearchParams({
+              orderId: orderIds[0],
+              orderIds: orderIds.join(","),
+            });
+            router.push(`/confirmation?${params.toString()}`);
+          } catch (paymentError: unknown) {
+            console.error(paymentVerified ? "Order creation failed:" : "Payment verification failed:", paymentError);
+            const message = getErrorMessage(paymentError);
+            alert(message || (paymentVerified
+              ? "Order could not be created. Please contact support."
+              : "Payment verification failed. If you were charged, check your orders before trying again."));
+            setLoading(false);
           }
         },
         modal: { ondismiss: () => setLoading(false) },
@@ -254,7 +269,7 @@ export default function CheckoutPage() {
           <div className="w-full max-w-lg">
             <EmptyState
               title="Checkout is not ready"
-              description="We could not verify the latest price and availability of your cart. No payment has been started."
+              description={getErrorMessage(quoteFailure) || "We could not verify the latest price and availability of your cart. No payment has been started."}
               action={
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button onClick={() => refetchQuote()}>Try again</Button>
@@ -285,63 +300,93 @@ export default function CheckoutPage() {
                   <p className="text-sm font-medium text-[var(--bhn-text)]">Shipping Address</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
+                  <label className="block sm:col-span-2" htmlFor="checkout-street">
+                    <span className="mb-1 block text-xs font-medium text-[var(--bhn-text)]">Street address</span>
                     <Input
+                      id="checkout-street"
+                      autoComplete="street-address"
                       placeholder="Street Address"
                       value={address.street}
                       onChange={(e) => handleInputChange("street", e.target.value)}
                       className={errors.street ? "border-[var(--bhn-error-500)]" : undefined}
                       invalid={!!errors.street}
+                      aria-invalid={!!errors.street}
+                      aria-describedby={errors.street ? "checkout-street-error" : undefined}
                     />
-                  </div>
+                    {errors.street && <span id="checkout-street-error" className="mt-1 block text-xs text-[var(--bhn-error-600)]">{errors.street}</span>}
+                  </label>
 
-                  <div className="relative">
+                  <label className="relative block" htmlFor="checkout-pincode">
+                    <span className="mb-1 block text-xs font-medium text-[var(--bhn-text)]">Pincode</span>
                     <Input
+                      id="checkout-pincode"
+                      autoComplete="postal-code"
+                      inputMode="numeric"
                       placeholder="Pincode (6 digits)"
                       value={address.pincode}
                       onChange={(e) => handleInputChange("pincode", e.target.value)}
                       maxLength={6}
                       className={errors.pincode ? "border-[var(--bhn-error-500)]" : undefined}
                       invalid={!!errors.pincode}
+                      aria-invalid={!!errors.pincode}
+                      aria-describedby={errors.pincode ? "checkout-pincode-error" : undefined}
                     />
                     {pincodeLoading && (
-                      <Spinner size="sm" className="animate-spin absolute right-3 top-3 text-[var(--bhn-brand-500)]" />
+                      <Spinner size="sm" aria-hidden="true" className="animate-spin absolute right-3 top-9 text-[var(--bhn-brand-500)]" />
                     )}
-                  </div>
+                    {errors.pincode && <span id="checkout-pincode-error" className="mt-1 block text-xs text-[var(--bhn-error-600)]">{errors.pincode}</span>}
+                  </label>
 
-<div>
+                  <label className="block" htmlFor="checkout-city">
+                    <span className="mb-1 block text-xs font-medium text-[var(--bhn-text)]">City</span>
                     <Input
+                      id="checkout-city"
+                      autoComplete="address-level2"
                       placeholder="City"
                       value={address.city}
                       onChange={(e) => handleInputChange("city", e.target.value)}
                       className={errors.city ? "border-[var(--bhn-error-500)]" : undefined}
                       invalid={!!errors.city}
+                      aria-invalid={!!errors.city}
+                      aria-describedby={errors.city ? "checkout-city-error" : undefined}
                     />
-                    {errors.city && <p className="text-[10px] text-[var(--bhn-error-500)] mt-0.5">{errors.city}</p>}
-                  </div>
+                    {errors.city && <span id="checkout-city-error" className="mt-1 block text-xs text-[var(--bhn-error-600)]">{errors.city}</span>}
+                  </label>
 
-<div>
+                  <label className="block" htmlFor="checkout-state">
+                    <span className="mb-1 block text-xs font-medium text-[var(--bhn-text)]">State</span>
                     <Input
+                      id="checkout-state"
+                      autoComplete="address-level1"
                       placeholder="State"
                       value={address.state}
                       onChange={(e) => handleInputChange("state", e.target.value)}
                       className={errors.state ? "border-[var(--bhn-error-500)]" : undefined}
                       invalid={!!errors.state}
+                      aria-invalid={!!errors.state}
+                      aria-describedby={errors.state ? "checkout-state-error" : undefined}
                     />
-                    {errors.state && <p className="text-[10px] text-[var(--bhn-error-500)] mt-0.5">{errors.state}</p>}
-                  </div>
+                    {errors.state && <span id="checkout-state-error" className="mt-1 block text-xs text-[var(--bhn-error-600)]">{errors.state}</span>}
+                  </label>
 
-<div>
+                  <label className="block" htmlFor="checkout-phone">
+                    <span className="mb-1 block text-xs font-medium text-[var(--bhn-text)]">Phone number</span>
                     <Input
+                      id="checkout-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      inputMode="tel"
                       placeholder="10-digit Phone Number"
                       value={address.phone}
                       onChange={(e) => handleInputChange("phone", e.target.value)}
                       maxLength={10}
                       className={errors.phone ? "border-[var(--bhn-error-500)]" : undefined}
                       invalid={!!errors.phone}
+                      aria-invalid={!!errors.phone}
+                      aria-describedby={errors.phone ? "checkout-phone-error" : undefined}
                     />
-                    {errors.phone && <p className="text-[10px] text-[var(--bhn-error-500)] mt-0.5">{errors.phone}</p>}
-                  </div>
+                    {errors.phone && <span id="checkout-phone-error" className="mt-1 block text-xs text-[var(--bhn-error-600)]">{errors.phone}</span>}
+                  </label>
                 </div>
               </section>
 

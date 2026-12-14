@@ -130,6 +130,11 @@ export interface GetJobsResponse {
   message?: string;
 }
 
+export interface GetJobsQueryArgs {
+  page?: number;
+  limit?: number;
+}
+
 export interface CompanyDetails {
   recruiterId?: string;
   companyName?: string;
@@ -548,10 +553,11 @@ export interface JobSeekerPaymentHistoryQueryArgs {
 
 export const jobsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    getJobs: build.query<GetJobsResponse, void>({
-      query: () => ({
+    getJobs: build.query<GetJobsResponse, GetJobsQueryArgs>({
+      query: ({ page = 1, limit = 12 } = {}) => ({
         url: "seeker/jobs",
         method: "GET",
+        params: { page, limit },
       }),
     }),
     
@@ -837,6 +843,7 @@ export const jobsApi = baseApi.injectEndpoints({
 
 export const {
   useGetJobsQuery,
+  useLazyGetJobsQuery,
   useGetJobDetailsQuery,
   useGetJobSeekerDashboardQuery,
   useGetJobSeekerPaymentDashboardQuery,

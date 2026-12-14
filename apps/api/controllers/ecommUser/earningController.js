@@ -1,4 +1,5 @@
 const Earning = require("../../models/shared/Earning.js");
+const VendorEarning = require("../../models/shared/VendorEarning.js");
 const Order = require("../../models/shared/Order.js");
 const User = require("../../models/shared/User.js");
 const Payment = require("../../models/shared/Payment.js");
@@ -6,6 +7,12 @@ const Course = require("../../models/student/Course.js");
 const Settlement = require("../../models/shared/Settlement.js");
 const { getAuthenticatedOwnerId, isAdmin } = require("../../utils/ownership.js");
 const { calculateCommission } = require("../../services/commissionService.js");
+const {
+  calculateWithdrawableBalance,
+  mergeVendorAndLegacyEarnings,
+  toVendorTransaction,
+} = require("../../services/earningsLedger.js");
+const crypto = require("node:crypto");
 
 function normalizeRange(value) {
   const normalized = String(value || "This Month").trim().toLowerCase();
@@ -74,6 +81,35 @@ function buildSellerScope(req) {
 function buildDateFilter(range, fieldName = "transactionDate") {
   const { start, end } = getRangeBounds(range);
   return { [fieldName]: { $gte: start, $lte: end } };
+}
+
+async function loadEarningTransactions({ userId, role, filter, range }) {
+  const dateFilter = range === "all" ? {} : buildDateFilter(range, "transactionDate");
+  const legacyEarnings = await Earning.find({ ...filter, ...dateFilter })
+    .populate({
+      path: "userId",
+      select: "name fullName nameEn email",
+      strictPopulate: false,
+    })
+    .sort({ transactionDate: -1 })
+    .lean();
+
+  const vendorFilter = role === "admin" ? {} : { vendorId: userId };
+  if (role === "instructor" || (!userId && role !== "admin")) {
+    return { transactions: legacyEarnings, vendorEarnings: [] };
+  }
+  const vendorEarnings = await VendorEarning.find({
+    ...vendorFilter,
+    ...(range === "all" ? {} : buildDateFilter(range, "createdAt")),
+  })
+    .populate("buyerId", "name fullName nameEn email")
+    .sort({ createdAt: -1 })
+    .lean();
+
+  return {
+    transactions: mergeVendorAndLegacyEarnings(vendorEarnings, legacyEarnings),
+    vendorEarnings,
+  };
 }
 
 // Instructor payouts come from completed course payments, not from product
@@ -171,8 +207,8 @@ async function orderToTransaction(order) {
 async function toSummaryRecord(item) {
   const amount = Number(item.amount || 0);
   const fallback = await calculateCommission(resolveOrderCategory(item), amount);
-  const commission = Number(item.commission || fallback.commission);
-  const net = Number(item.net || fallback.net);
+  const commission = item.commission == null ? fallback.commission : Number(item.commission);
+  const net = item.net == null ? fallback.net : Number(item.net);
   const status = String(item.status || item.orderStatus || "Pending");
 
   return {
@@ -185,64 +221,6 @@ async function toSummaryRecord(item) {
   };
 }
 
-exports.createTransaction = async (req, res) => {
-  try {
-    const count = await Earning.countDocuments();
-    const authSellerId = getAuthenticatedOwnerId(req);
-    const role = String(req.user?.role || "").toLowerCase();
-
-    let sellerId = authSellerId || req.user?.id;
-    let customerId = req.body.userId || req.body.customerId || null;
-    let customerName = req.body.customerName || "";
-
-    if (req.body.orderId) {
-      const order = await Order.findById(req.body.orderId).populate({
-        path: "userId",
-        select: "name fullName email",
-        strictPopulate: false,
-      });
-      if (order) {
-        const hasSellerItem =
-          Array.isArray(order.items) &&
-          order.items.some((item) => String(item.sellerId) === String(authSellerId));
-        if (isAdmin(req) && order.sellerId) {
-          sellerId = order.sellerId;
-        } else if (hasSellerItem) {
-          sellerId = authSellerId || req.user?.id;
-        } else if (role !== "admin") {
-          sellerId = authSellerId || req.user?.id;
-        } else {
-          sellerId = order.sellerId || req.user?.id;
-        }
-
-        customerId = order.userId?._id || order.userId;
-        customerName = resolveCustomerName(order);
-      }
-    }
-
-    const data = await Earning.create({
-      sellerId,
-      userId: customerId,
-      customerName: customerName,
-      transactionId: `TRX-${89200 + count + 1}`,
-      net: (req.body.amount || 0) - (req.body.commission || 0),
-      ...req.body,
-    });
-
-    res.json({
-      success: true,
-      transaction: data,
-    });
-  } catch (error) {
-    console.error("Error in controllers/ecommUser/earningController.js:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to process earnings request",
-    });
-  }
-};
-
 exports.getSummary = async (req, res) => {
   try {
     const { userId, role, filter, orderFilter } = buildSellerScope(req);
@@ -253,17 +231,14 @@ exports.getSummary = async (req, res) => {
       ...buildDateFilter(range, "createdAt"),
     };
 
-    // FIXED: strictPopulate: false added
-    let transactions = await Earning.find(earningFilter)
-      .populate({
-        path: "userId",
-        select: "name fullName nameEn email",
-        strictPopulate: false,
-      })
-      .sort({ transactionDate: -1 })
-      .lean();
-
-    let source = "earnings";
+    const loadedEarnings = await loadEarningTransactions({
+      userId,
+      role,
+      filter: earningFilter,
+      range,
+    });
+    let transactions = loadedEarnings.transactions;
+    let source = loadedEarnings.vendorEarnings.length ? "vendor_earnings" : "earnings";
 
     if (!transactions.length && role === "instructor" && userId) {
       transactions = await getInstructorPayments(userId, range);
@@ -288,15 +263,35 @@ exports.getSummary = async (req, res) => {
     const totalEarnings = normalized.reduce((sum, item) => sum + item.net, 0);
     const orderRevenue = normalized.reduce((sum, item) => sum + item.amount, 0);
     const commission = normalized.reduce((sum, item) => sum + item.commission, 0);
-    const pending = normalized.filter((item) => String(item.status).toLowerCase() === "pending").reduce((sum, item) => sum + item.net, 0);
-    const available = normalized.filter((item) => String(item.status).toLowerCase() === "completed").reduce((sum, item) => sum + item.net, 0);
+    const allLegacyEarnings = await Earning.find(filter).lean();
+    const allVendorEarnings = role === "instructor" || (!userId && role !== "admin")
+      ? []
+      : await VendorEarning.find(role === "admin" ? {} : { vendorId: userId }).lean();
+    const instructorPayments = role === "instructor" && userId && allLegacyEarnings.length === 0
+      ? await getInstructorPayments(userId, "all")
+      : [];
+    const settlements = await Settlement.find({
+      ...(role === "admin" ? {} : { sellerId: userId }),
+      status: { $nin: ["failed"] },
+    }).select("netPayable status").lean();
+    const payoutSummary = calculateWithdrawableBalance({
+      vendorEarnings: allVendorEarnings,
+      legacyEarnings: [...allLegacyEarnings, ...instructorPayments],
+      settlements,
+    });
+    const pendingEarnings = normalized
+      .filter((item) => String(item.status).toLowerCase() === "pending")
+      .reduce((sum, item) => sum + item.net, 0);
+    const pendingSettlements = settlements
+      .filter((settlement) => ["pending", "processing"].includes(String(settlement.status).toLowerCase()))
+      .reduce((sum, settlement) => sum + Number(settlement.netPayable || 0), 0);
 
     res.json({
       success: true,
       source,
       totalEarnings,
-      availableBalance: available,
-      pendingPayouts: pending,
+      availableBalance: payoutSummary.availableBalance,
+      pendingPayouts: pendingEarnings + pendingSettlements,
       orderRevenue,
       commission,
       totalOrders: normalized.length,
@@ -320,15 +315,13 @@ exports.getTransactions = async (req, res) => {
       ...buildDateFilter(range, "createdAt"),
     };
 
-    // FIXED: strictPopulate: false added
-    let rawData = await Earning.find(earningFilter)
-      .populate({
-        path: "userId",
-        select: "name fullName nameEn email",
-        strictPopulate: false,
-      })
-      .sort({ createdAt: -1 })
-      .lean();
+    const loadedEarnings = await loadEarningTransactions({
+      userId,
+      role,
+      filter: earningFilter,
+      range,
+    });
+    let rawData = loadedEarnings.transactions;
 
     if (!rawData.length && role === "instructor" && userId) {
       rawData = await getInstructorPayments(userId, range);
@@ -345,12 +338,11 @@ exports.getTransactions = async (req, res) => {
         .lean();
 
       rawData = await Promise.all(orders.map(orderToTransaction));
-    } else {
-      rawData = rawData.map((item) => ({
-        ...item,
-        customerName: resolveCustomerName(item),
-      }));
     }
+    rawData = rawData.map((item) => ({
+      ...item,
+      customerName: item.customerName || resolveCustomerName(item),
+    }));
 
     res.json({
       success: true,
@@ -371,16 +363,35 @@ exports.getRevenueChart = async (req, res) => {
     const range = normalizeRange(req.query.range);
     const matchStage = { ...filter, ...buildDateFilter(range, "transactionDate") };
 
-    let data = await Earning.aggregate([
-      { $match: matchStage },
-      {
-        $group: {
-          _id: { $month: "$transactionDate" },
-          revenue: { $sum: "$net" },
+    let data;
+    const loadedEarnings = await loadEarningTransactions({
+      userId,
+      role,
+      filter: matchStage,
+      range,
+    });
+
+    if (loadedEarnings.vendorEarnings.length) {
+      const byMonth = new Map();
+      for (const transaction of loadedEarnings.transactions) {
+        const month = new Date(transaction.transactionDate || transaction.createdAt).getMonth() + 1;
+        byMonth.set(month, (byMonth.get(month) || 0) + Number(transaction.net || 0));
+      }
+      data = [...byMonth.entries()]
+        .sort(([left], [right]) => left - right)
+        .map(([_id, revenue]) => ({ _id, revenue }));
+    } else {
+      data = await Earning.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: { $month: "$transactionDate" },
+            revenue: { $sum: "$net" },
+          },
         },
-      },
-      { $sort: { _id: 1 } },
-    ]);
+        { $sort: { _id: 1 } },
+      ]);
+    }
 
     if (!data.length && role === "instructor" && userId) {
       const payments = await getInstructorPayments(userId, range);
@@ -405,30 +416,47 @@ exports.getRevenueChart = async (req, res) => {
 
 exports.getCommissionBreakdown = async (req, res) => {
   try {
-    const data = await Earning.findById(req.params.id)
+    const filter = isAdmin(req)
+      ? { _id: req.params.id }
+      : {
+          _id: req.params.id,
+          sellerId: req.user.id,
+        };
+    let data = await Earning.findOne(filter)
       .populate({
         path: "userId",
         select: "name fullName email",
         strictPopulate: false,
       })
       .lean();
+    let vendorRecord = false;
+    if (!data) {
+      data = await VendorEarning.findOne({
+        _id: req.params.id,
+        ...(isAdmin(req) ? {} : { vendorId: req.user.id }),
+      })
+        .populate("buyerId", "name fullName nameEn email")
+        .lean();
+      vendorRecord = Boolean(data);
+    }
 
     if (!data) {
       return res.status(404).json({ success: false, message: "Transaction not found" });
     }
+    const breakdown = vendorRecord ? toVendorTransaction(data) : data;
 
     res.json({
       success: true,
       breakdown: {
-        transactionId: data.transactionId,
-        customerName: resolveCustomerName(data),
-        amount: data.amount,
-        commission: data.commission,
-        net: data.net,
-        gst: data.gst,
-        paymentGatewayFee: data.paymentGatewayFee,
-        discounts: data.discounts,
-        finalPayout: data.net,
+        transactionId: breakdown.transactionId,
+        customerName: breakdown.customerName || resolveCustomerName(breakdown),
+        amount: breakdown.amount,
+        commission: breakdown.commission,
+        net: breakdown.net,
+        gst: breakdown.gst,
+        paymentGatewayFee: breakdown.paymentGatewayFee,
+        discounts: breakdown.discounts,
+        finalPayout: breakdown.net,
       },
     });
   } catch (error) {
@@ -443,54 +471,138 @@ exports.withdraw = async (req, res) => {
       return res.status(401).json({ success: false, message: "Authentication required" });
     }
 
+    const idempotencyKey = String(req.get("Idempotency-Key") || req.body.idempotencyKey || "").trim();
+    if (!idempotencyKey || idempotencyKey.length > 128) {
+      return res.status(400).json({ success: false, message: "A valid idempotency key is required" });
+    }
+    const existingRequest = await Settlement.findOne({ sellerId: userId, idempotencyKey });
+    if (existingRequest) {
+      return res.status(200).json({
+        success: true,
+        message: "Withdrawal request was already submitted",
+        data: existingRequest,
+      });
+    }
+
     const amount = Math.round(Number(req.body.amount || 0) * 100) / 100;
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ success: false, message: "Enter a withdrawal amount greater than 0" });
     }
 
-    const earnings = await Earning.find(role === "instructor" ? filter : { sellerId: userId })
-      .select("net status")
-      .lean();
-    const instructorPayments = role === "instructor" ? await getInstructorPayments(userId, "all") : [];
-    const completedNet = earnings.reduce((sum, earning) => (
-      String(earning.status || "").toLowerCase() === "completed" ? sum + Number(earning.net || 0) : sum
-    ), 0) + instructorPayments.reduce((sum, payment) => sum + Number(payment.net || 0), 0);
-    const settlements = await Settlement.find({
-      sellerId: userId,
-      status: { $nin: ["failed"] },
-    }).select("netPayable").lean();
-    const withdrawn = settlements.reduce((sum, settlement) => sum + Number(settlement.netPayable || 0), 0);
-    const availableBalance = Math.max(0, Math.round((completedNet - withdrawn) * 100) / 100);
-
-    if (amount > availableBalance) {
-      return res.status(400).json({
-        success: false,
-        message: `Amount exceeds your available balance of ₹${availableBalance.toLocaleString("en-IN")}`,
-        availableBalance,
-      });
+    const lockId = crypto.randomUUID();
+    const lockStartedAt = new Date();
+    const lock = await User.findOneAndUpdate(
+      {
+        _id: userId,
+        $or: [
+          { payoutRequestLockExpiresAt: { $exists: false } },
+          { payoutRequestLockExpiresAt: { $lte: lockStartedAt } },
+        ],
+      },
+      {
+        $set: {
+          payoutRequestLockId: lockId,
+          payoutRequestLockExpiresAt: new Date(lockStartedAt.getTime() + 120_000),
+        },
+      },
+      { new: true }
+    );
+    if (!lock) {
+      return res.status(409).json({ success: false, message: "Another payout request is being processed" });
     }
 
-    const now = new Date();
-    const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const { commission } = await calculateCommission(req.body.category || "", completedNet);
-    const settlement = await Settlement.create({
-      sellerId: userId,
-      period,
-      totalSales: completedNet,
-      commissionDeducted: commission,
-      netPayable: amount,
-      orderCount: earnings.length + instructorPayments.length,
-      status: "pending",
-      paymentMethod: String(req.body.paymentMethod || "bank_transfer"),
-      notes: String(req.body.notes || "Seller withdrawal request"),
-    });
+    try {
+      const replayedRequest = await Settlement.findOne({ sellerId: userId, idempotencyKey });
+      if (replayedRequest) {
+        return res.status(200).json({
+          success: true,
+          message: "Withdrawal request was already submitted",
+          data: replayedRequest,
+        });
+      }
 
-    return res.status(201).json({
-      success: true,
-      message: "Withdrawal request submitted",
-      data: settlement,
-      availableBalance: Math.max(0, Math.round((availableBalance - amount) * 100) / 100),
-    });
+      const legacyEarnings = await Earning.find(role === "instructor" ? filter : { sellerId: userId })
+        .select("amount commission net status transactionId orderId")
+        .lean();
+      const vendorEarnings = role === "instructor"
+        ? []
+        : await VendorEarning.find({ vendorId: userId }).lean();
+      const instructorPayments = role === "instructor" && legacyEarnings.length === 0
+        ? await getInstructorPayments(userId, "all")
+        : [];
+      const settlements = await Settlement.find({
+        sellerId: userId,
+        status: { $nin: ["failed"] },
+      }).select("netPayable").lean();
+      const payoutSummary = calculateWithdrawableBalance({
+        vendorEarnings,
+        legacyEarnings: [...legacyEarnings, ...instructorPayments],
+        settlements,
+      });
+      const mergedEarnings = mergeVendorAndLegacyEarnings(vendorEarnings, [
+        ...legacyEarnings,
+        ...instructorPayments,
+      ]);
+      const completedEarnings = mergedEarnings.filter(
+        (earning) => String(earning.status || "").toLowerCase() === "completed"
+      );
+      const totalSales = completedEarnings.reduce((sum, earning) => sum + Number(earning.amount || 0), 0);
+      const commissionDeducted = completedEarnings.reduce(
+        (sum, earning) => sum + Number(earning.commission || 0),
+        0
+      );
+      const availableBalance = payoutSummary.availableBalance;
+
+      if (amount > availableBalance) {
+        return res.status(400).json({
+          success: false,
+          message: `Amount exceeds your available balance of ₹${availableBalance.toLocaleString("en-IN")}`,
+          availableBalance,
+        });
+      }
+
+      const now = new Date();
+      const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const paymentMethod = ["bank_transfer", "upi", "manual"].includes(req.body.paymentMethod)
+        ? req.body.paymentMethod
+        : "bank_transfer";
+      const settlement = await Settlement.create({
+        sellerId: userId,
+        idempotencyKey,
+        period,
+        totalSales,
+        commissionDeducted,
+        netPayable: amount,
+        orderCount: completedEarnings.length,
+        status: "pending",
+        paymentMethod,
+        notes: String(req.body.notes || "Seller withdrawal request"),
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: "Withdrawal request submitted",
+        data: settlement,
+        availableBalance: Math.max(0, Math.round((availableBalance - amount) * 100) / 100),
+      });
+    } catch (error) {
+      if (error?.code === 11000) {
+        const duplicateRequest = await Settlement.findOne({ sellerId: userId, idempotencyKey });
+        if (duplicateRequest) {
+          return res.status(200).json({
+            success: true,
+            message: "Withdrawal request was already submitted",
+            data: duplicateRequest,
+          });
+        }
+      }
+      throw error;
+    } finally {
+      await User.updateOne(
+        { _id: userId, payoutRequestLockId: lockId },
+        { $unset: { payoutRequestLockId: "", payoutRequestLockExpiresAt: "" } }
+      );
+    }
   } catch (error) {
     console.error("Error in controllers/ecommUser/earningController.js withdraw:", error);
     res.status(500).json({ success: false, message: "Withdrawal failed" });

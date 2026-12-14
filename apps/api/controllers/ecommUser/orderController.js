@@ -41,7 +41,9 @@ function pickAllowed(obj, allowed) {
 async function findOrderForUser(orderId, user) {
   const order = await Order.findById(orderId);
   if (!order) return null;
-  if (user.role !== "admin" && String(order.buyerId || order.sellerId) !== String(user.id)) {
+  const isBuyer = String(order.buyerId || "") === String(user.id);
+  const isSeller = String(order.sellerId || "") === String(user.id);
+  if (user.role !== "admin" && !isBuyer && !isSeller) {
     const error = new Error("Not authorized to access this order");
     error.statusCode = 403;
     throw error;
@@ -288,7 +290,7 @@ exports.createUserOrder = async (req, res) => {
       await payment.save({ session });
       await Cart.findOneAndUpdate(
         { _id: payment.metadata.cartId, userId: req.user.id },
-        { $set: { items: [] } },
+        { $set: { items: [] }, $inc: { revision: 1 } },
         { session }
       );
     });

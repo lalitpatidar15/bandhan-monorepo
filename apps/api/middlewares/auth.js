@@ -30,7 +30,10 @@ const authenticate = async (req, res, next) => {
       if (!doc) {
         return res.status(401).json({ success: false, message: "Account no longer exists" });
       }
-      req.user = { id: userId, _id: userId, role };
+      if (doc.accountStatus === "blocked" || doc.accountStatus === "suspended" || doc.accountStatus === "banned") {
+        return res.status(403).json({ success: false, message: "Account is suspended" });
+      }
+      req.user = { id: userId, _id: userId, role: doc.role || role };
       return next();
     }
 
@@ -39,14 +42,14 @@ const authenticate = async (req, res, next) => {
       return res.status(401).json({ success: false, message: "User no longer exists" });
     }
 
-    if (user.status === "inactive") {
+    if (user.status === "inactive" || user.accountStatus === "blocked" || user.accountStatus === "suspended") {
       return res.status(403).json({ success: false, message: "Account is deactivated" });
     }
 
     req.user = {
       id: userId,
       _id: user._id,
-      role: role || user.role,
+      role: user.role || "buyer",
       email: user.email,
     };
     next();

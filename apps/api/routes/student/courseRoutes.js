@@ -76,7 +76,7 @@ router.post("/:quizId/submit", auth, requireRole("student"), courseController.su
 
 router.get("/result/:studentId/:quizId", auth, requireRole("student"), courseController.getQuizResult);
 
-router.post("/create-progress", courseController.createProgress);
+router.post("/create-progress", auth, requireRole("student"), courseController.createProgress);
 
 
 router.get("/progress/:studentId", auth, requireRole("student"), courseController.getProgress);

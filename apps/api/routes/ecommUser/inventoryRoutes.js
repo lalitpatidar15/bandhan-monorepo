@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const auth = require("../../middlewares/auth.js");
+const optionalAuth = require("../../middlewares/optionalAuth.js");
 const { requireRole } = require("../../middlewares/role.js");
 const upload = require("../../middlewares/upload.js");
 const inventoryController = require("../../controllers/ecommUser/inventoryController");
@@ -195,7 +196,7 @@ router.post(
  *       200:
  *         description: Draft saved successfully
  */
-router.put("/draft/:id", inventoryController.saveDraft);
+router.put("/draft/:id", auth, requireRole("seller", "admin"), inventoryController.saveDraft);
 
 
 /**
@@ -260,6 +261,8 @@ router.get("/products", auth, requireRole("seller","admin"), inventoryController
  */
 router.put(
   "/update-stock/:id",
+  auth,
+  requireRole("seller", "admin"),
   inventoryController.updateStock
 );
 
@@ -280,6 +283,6 @@ router.put(
  *       200:
  *         description: Product fetched successfully
  */
-router.get("/:id", inventoryController.getProduct);
+router.get("/:id", optionalAuth, inventoryController.getProduct);
 
 module.exports = router;

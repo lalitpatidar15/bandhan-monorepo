@@ -1,4 +1,14 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import {
+  cloneElement,
+  forwardRef,
+  isValidElement,
+  useId,
+  type InputHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
 
 export interface FieldProps {
   label?: ReactNode;
@@ -10,17 +20,64 @@ export interface FieldProps {
 }
 
 export function Field({ label, required, hint, error, className = "", children }: FieldProps) {
+  const controlId = useId();
+  const hintId = useId();
+  const errorId = useId();
+  const isSharedControl = isValidElement(children) &&
+    (children.type === Input || children.type === Select || children.type === Textarea);
+  const isNativeControl = isValidElement(children) &&
+    typeof children.type === "string" &&
+    ["input", "select", "textarea"].includes(children.type);
+  const isDirectControl = isSharedControl || isNativeControl;
+  const childProps = isDirectControl
+    ? children.props as {
+        id?: string;
+        required?: boolean;
+        invalid?: boolean;
+        "aria-describedby"?: string;
+        "aria-invalid"?: boolean | "grammar" | "spelling";
+      }
+    : undefined;
+  const inputId = childProps?.id || controlId;
+  const describedBy = [
+    childProps?.["aria-describedby"],
+    error ? errorId : hint ? hintId : undefined,
+  ].filter(Boolean).join(" ") || undefined;
+  const accessibleChildren = isDirectControl
+    ? cloneElement(children as ReactElement<{
+        id?: string;
+        required?: boolean;
+        invalid?: boolean;
+        "aria-describedby"?: string;
+        "aria-invalid"?: boolean | "grammar" | "spelling";
+      }>, {
+        id: inputId,
+        required: required || childProps?.required,
+        "aria-describedby": describedBy,
+        "aria-invalid": error ? true : childProps?.["aria-invalid"],
+        ...(isSharedControl && error ? { invalid: true } : {}),
+      })
+    : children;
+
   return (
     <div className={["bhn-field", className].filter(Boolean).join(" ")}>
       {label ? (
-        <label className="bhn-field-label">
-          {label}
-          {required ? <span style={{ color: "var(--bhn-error-600)" }}> *</span> : null}
-        </label>
+        isDirectControl ? (
+          <label htmlFor={inputId} className="bhn-field-label">
+            {label}
+            {required ? <span aria-hidden="true" style={{ color: "var(--bhn-error-600)" }}> *</span> : null}
+          </label>
+        ) : (
+          <label className="bhn-field-label">
+            {label}
+            {required ? <span aria-hidden="true" style={{ color: "var(--bhn-error-600)" }}> *</span> : null}
+            {children}
+          </label>
+        )
       ) : null}
-      {children}
-      {error ? <span className="bhn-field-error">{error}</span> : null}
-      {hint && !error ? <span className="bhn-field-hint">{hint}</span> : null}
+      {label && !isDirectControl ? null : accessibleChildren}
+      {error ? <span id={errorId} className="bhn-field-error" role="alert">{error}</span> : null}
+      {hint && !error ? <span id={hintId} className="bhn-field-hint">{hint}</span> : null}
     </div>
   );
 }

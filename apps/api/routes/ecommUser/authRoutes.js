@@ -6,6 +6,7 @@ const User = require("../../models/shared/User.js");
 const authController = require("../../controllers/ecommUser/authController.js");
 const ecommUserController = require("../../controllers/ecommUser/ecommUserController.js");
 const auth = require("../../middlewares/auth.js");
+const { requireRole } = require("../../middlewares/role.js");
 
 const optionalFileUpload = (fieldName) => (req, res, next) => {
   const contentType = req.headers["content-type"] || "";
@@ -17,37 +18,13 @@ const optionalFileUpload = (fieldName) => (req, res, next) => {
 
 /**
  * @swagger
- * /api/auth/register:
- *   post:
- *     summary: Register user 
- *     description: Create user with email
- *     tags: [Auth]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *             properties:
- *               email:
- *                 type: string
- *     responses:
- *       201:
- *         description: User registered successfully
- *       400:
- *         description: User already exists or missing data
- */
-router.post("/register", authController.saveRegistration);
-
-/**
- * @swagger
  * /api/auth/register/{id}:
  *   put:
- *     summary: Complete user registration
- *     description: Add full details and complete profile
+ *     summary: Complete an authenticated seller profile
+ *     description: Update the signed-in seller's incomplete business profile
  *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -58,18 +35,22 @@ router.post("/register", authController.saveRegistration);
  *     requestBody:
  *       required: true
  *       content:
- *         application/json:
+ *         multipart/form-data:
  *           schema:
  *             type: object
  *             required:
  *               - fullName
  *               - phone
+ *               - address
+ *               - gstNumber
  *             properties:
  *               fullName:
  *                 type: string
  *               phone:
  *                 type: string
  *               gstNumber:
+ *                 type: string
+ *               address:
  *                 type: string
  *               profileImage:
  *                 type: string
@@ -79,9 +60,15 @@ router.post("/register", authController.saveRegistration);
  *         description: Registration completed
  *       400:
  *         description: Validation error
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Seller may only update their own profile
  */
 router.put(
   "/register/:id",
+  auth,
+  requireRole("seller"),
   optionalFileUpload("profileImage"),
   authController.saveRegistration
 );

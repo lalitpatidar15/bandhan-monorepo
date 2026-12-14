@@ -7,6 +7,10 @@ const settlementSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    idempotencyKey: {
+      type: String,
+      trim: true,
+    },
     period: {
       type: String,
       required: true,
@@ -66,5 +70,9 @@ const settlementSchema = new mongoose.Schema(
 
 settlementSchema.index({ sellerId: 1, period: 1 });
 settlementSchema.index({ status: 1, createdAt: -1 });
+settlementSchema.index(
+  { sellerId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } }
+);
 
 module.exports = mongoose.model("Settlement", settlementSchema);

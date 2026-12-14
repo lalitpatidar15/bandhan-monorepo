@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CareersHeader } from "@/components/CareersHeader";
 import { JobCard } from "./JobCard";
 import { FilterSidebar } from "./FilterSidebar";
 import { Button, EmptyState, Spinner } from "@bandhan/ui";
-import { ArrowUpRight, BriefcaseBusiness, Building2, MapPin, SearchX } from "lucide-react";
-import { useGetJobsQuery } from "../app/Jobseeker/redux/services/JobsApi";
+import { ArrowUpRight, BriefcaseBusiness, Building2, Filter, MapPin, SearchX } from "lucide-react";
+import { useLazyGetJobsQuery } from "../app/Jobseeker/redux/services/JobsApi";
 
 type SortOption =
     | "most-relevant"
@@ -21,21 +21,22 @@ type RemoteFilterValue = "all" | "remote" | "onsite";
 type ApiJob = Record<string, unknown>;
 const DEFAULT_SALARY = 0;
 const PAGE_SIZE = 4;
+const API_PAGE_SIZE = 12;
 
-function getJobsFromResponse(response: unknown) {
+function getJobsFromResponse(response: unknown): ApiJob[] {
     if (!response || typeof response !== "object") {
         return [];
     }
 
     const record = response as Record<string, unknown>;
     if (Array.isArray(record.jobs)) {
-        return record.jobs;
+        return record.jobs.filter((job): job is ApiJob => Boolean(job && typeof job === "object"));
     }
 
     if (record.data && typeof record.data === "object") {
         const nested = record.data as Record<string, unknown>;
         if (Array.isArray(nested.jobs)) {
-            return nested.jobs;
+            return nested.jobs.filter((job): job is ApiJob => Boolean(job && typeof job === "object"));
         }
     }
 
@@ -97,7 +98,11 @@ function getSalaryMinValue(job: ApiJob) {
 }
 
 export function JobListingPage() {
-    const { data, isLoading, isError, error } = useGetJobsQuery();
+    const [fetchJobs, { currentData, isLoading, isFetching, isError, error, originalArgs }] = useLazyGetJobsQuery();
+    const [loadedJobs, setLoadedJobs] = useState<ApiJob[]>([]);
+    const [totalAvailable, setTotalAvailable] = useState(0);
+    const [requestedPage, setRequestedPage] = useState(1);
+    const loadedPage = useRef(0);
 
     const [searchKeyword, setSearchKeyword] = useState("");
     const [searchLocation, setSearchLocation] = useState("");
@@ -108,12 +113,33 @@ export function JobListingPage() {
     const [visibleJobs, setVisibleJobs] = useState(PAGE_SIZE);
     const [sortBy, setSortBy] = useState<SortOption>("most-relevant");
     const [selectedJobId, setSelectedJobId] = useState("");
+    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+    useEffect(() => {
+        void fetchJobs({ page: 1, limit: API_PAGE_SIZE });
+    }, [fetchJobs]);
+
+    useEffect(() => {
+        if (!currentData) return;
+        const pageJobs = getJobsFromResponse(currentData);
+        const page = originalArgs?.page ?? 1;
+        loadedPage.current = page;
+        // This effect synchronizes newly fetched API pages into the accumulated list.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setLoadedJobs((current) => {
+            if (page === 1) return pageJobs;
+            const existingIds = new Set(current.map((job) => String(job._id ?? job.id ?? job.jobId ?? "")));
+            return [
+                ...current,
+                ...pageJobs.filter((job) => !existingIds.has(String(job._id ?? job.id ?? job.jobId ?? ""))),
+            ];
+        });
+        setTotalAvailable(getTotalJobsFromResponse(currentData) ?? pageJobs.length);
+    }, [currentData, originalArgs]);
 
     // Map API items to UI-friendly shape
     const jobs = useMemo(() => {
-        const apiJobs = getJobsFromResponse(data);
-
-        return apiJobs.map((job: ApiJob, index: number) => {
+        return loadedJobs.map((job: ApiJob, index: number) => {
             const recruiter = typeof job.recruiterId === "object" && job.recruiterId !== null ? (job.recruiterId as ApiJob) : undefined;
             const companyName = typeof job.companyName === "string" ? job.companyName : typeof recruiter?.companyName === "string" ? recruiter.companyName : "Unknown Company";
             const companyLogo = typeof recruiter?.companyLogo === "string" ? recruiter.companyLogo : typeof job.companyLogo === "string" ? job.companyLogo : undefined;
@@ -146,7 +172,7 @@ export function JobListingPage() {
                 sortIndex: index,
             };
         });
-    }, [data]);
+    }, [loadedJobs]);
 
     // Filters + sorting are preserved (same as before)
     const filteredJobs = useMemo(() => {
@@ -190,7 +216,7 @@ export function JobListingPage() {
         return sortedJobs;
     }, [jobs, searchKeyword, searchLocation, selectedJobTypes, selectedExperience, selectedSalary, remoteFilter, sortBy]);
 
-    // Reset visibleJobs when filters/search/sort change
+    // Reset the visible slice when filters/search/sort change.
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setVisibleJobs(Math.min(PAGE_SIZE, filteredJobs.length || PAGE_SIZE));
@@ -200,28 +226,25 @@ export function JobListingPage() {
         searchKeyword || searchLocation || selectedJobTypes.length > 0 || selectedExperience || selectedSalary !== DEFAULT_SALARY || remoteFilter !== "all"
     );
 
-    // Effective total depends on whether a filter/search is active
-    const totalAvailable = getTotalJobsFromResponse(data) ?? jobs.length;
-    const effectiveTotal = isFilterActive ? filteredJobs.length : totalAvailable;
     const selectedJob = filteredJobs.find((job) => job.jobId === selectedJobId) ?? filteredJobs[0];
 
-    useEffect(() => {
-        if (selectedJob && selectedJob.jobId !== selectedJobId) {
-            setSelectedJobId(selectedJob.jobId);
-        }
-    }, [selectedJob, selectedJobId]);
-
     // Buttons
-    const showLoadMore =
-        visibleJobs < effectiveTotal;
+    const showLoadMore = visibleJobs < filteredJobs.length || loadedJobs.length < totalAvailable;
     const showViewLess =
         visibleJobs > PAGE_SIZE;
 
     // Handlers
     const handleLoadMore = () => {
-        setVisibleJobs((prev) =>
-            Math.min(prev + PAGE_SIZE, effectiveTotal)
-        );
+        if (visibleJobs < filteredJobs.length) {
+            setVisibleJobs((previous) => Math.min(previous + PAGE_SIZE, filteredJobs.length));
+            return;
+        }
+
+        if (loadedJobs.length < totalAvailable && !isFetching) {
+            const nextPage = loadedPage.current + 1;
+            setRequestedPage(nextPage);
+            void fetchJobs({ page: nextPage, limit: API_PAGE_SIZE });
+        }
     };
 
     const handleViewLess = () => {
@@ -253,6 +276,10 @@ export function JobListingPage() {
         setVisibleJobs(PAGE_SIZE);
     };
 
+    const retryJobs = () => {
+        void fetchJobs({ page: requestedPage, limit: API_PAGE_SIZE });
+    };
+
     return (
         <div className="min-h-screen bg-[var(--bhn-bg)] text-[var(--bhn-text)]">
             <CareersHeader variant="jobs" activeTab="Jobs" />
@@ -266,14 +293,18 @@ export function JobListingPage() {
             <div className="mx-auto max-w-[1680px] px-4 py-5 sm:px-6 lg:px-8">
                 <div className="space-y-6 w-full">
                     <div className="bhn-toolbar flex flex-col gap-3 sm:flex-row">
+                        <label className="sr-only" htmlFor="job-keyword">Job title or keyword</label>
                         <input
+                            id="job-keyword"
                             type="text"
                             placeholder="Job title / keyword"
                             value={searchKeyword}
                             onChange={(e) => setSearchKeyword(e.target.value)}
                             className="bhn-input flex-1"
                         />
+                        <label className="sr-only" htmlFor="job-location">Job location</label>
                         <input
+                            id="job-location"
                             type="text"
                             placeholder="Location"
                             value={searchLocation}
@@ -288,8 +319,20 @@ export function JobListingPage() {
                         </Button>
                     </div>
 
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        className="w-full lg:hidden"
+                        icon={<Filter size={16} />}
+                        aria-expanded={mobileFiltersOpen}
+                        aria-controls="job-filters"
+                        onClick={() => setMobileFiltersOpen((open) => !open)}
+                    >
+                        {mobileFiltersOpen ? "Hide filters" : "Show filters"}
+                    </Button>
+
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(330px,440px)_minmax(0,1fr)]">
-                        <div className="hidden lg:block">
+                        <div id="job-filters" className={mobileFiltersOpen ? "block" : "hidden lg:block"}>
                             <FilterSidebar
                                 jobs={jobs}
                                 selectedJobTypes={selectedJobTypes}
@@ -309,9 +352,15 @@ export function JobListingPage() {
                                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
                                         <p className="text-base font-bold text-[#2D201B]">
-                                            {isLoading ? "Loading jobs..." : `${data?.totalJobs ?? jobs.length} Jobs Found`}
+                                            {isLoading ? "Loading jobs..." : isFilterActive
+                                                ? `${filteredJobs.length} matches in ${jobs.length} loaded jobs`
+                                                : `${totalAvailable} Jobs Found`}
                                         </p>
-                                        <p className="text-sm text-[#8A7A72] mt-1">Personalized recommendations based on your profile</p>
+                                        <p className="text-sm text-[#8A7A72] mt-1">
+                                            {jobs.length < totalAvailable
+                                                ? `Showing ${jobs.length} of ${totalAvailable} jobs loaded.`
+                                                : "Personalized recommendations based on your profile"}
+                                        </p>
                                     </div>
 
                                     <div className="flex items-center gap-2">
@@ -341,27 +390,46 @@ export function JobListingPage() {
                                     </div>
                                 )}
 
-                                {!isLoading && isError && (
+                                {!isLoading && isError && loadedJobs.length === 0 && (
                                     <div className="bhn-card">
                                         <EmptyState
                                             icon={<BriefcaseBusiness size={28} />}
                                             title="Unable to load jobs"
                                             description={(error as { data?: { message?: string } } | undefined)?.data?.message || "Unable to load jobs right now."}
                                         />
+                                        <div className="mt-4 flex justify-center">
+                                            <Button variant="secondary" onClick={retryJobs}>Retry</Button>
+                                        </div>
                                     </div>
                                 )}
 
-                                {!isLoading && !isError && filteredJobs.length === 0 && (
+                                {!isLoading && !isError && loadedJobs.length === 0 && totalAvailable === 0 && (
                                     <div className="bhn-card">
                                         <EmptyState
                                             icon={<SearchX size={28} />}
-                                            title="No jobs found"
-                                            description={searchKeyword || searchLocation ? "No jobs match your search criteria." : "No jobs are available right now."}
+                                            title="No jobs available"
+                                            description="Check back soon for new openings."
                                         />
                                     </div>
                                 )}
 
-                                {!isLoading && !isError && filteredJobs.length > 0 && (
+                                {!isLoading && loadedJobs.length > 0 && filteredJobs.length === 0 && (
+                                    <div className="bhn-card">
+                                        <EmptyState
+                                            icon={<SearchX size={28} />}
+                                            title="No jobs found"
+                                            description={isError
+                                                ? "The next page could not be loaded. Retry to keep searching."
+                                                : loadedJobs.length < totalAvailable
+                                                    ? "No matches in the jobs loaded so far. Load more to search the rest."
+                                                    : searchKeyword || searchLocation
+                                                        ? "No jobs match your search criteria."
+                                                        : "No jobs are available right now."}
+                                        />
+                                    </div>
+                                )}
+
+                                {!isLoading && filteredJobs.length > 0 && (
                                     <>
                                         {filteredJobs.slice(0, visibleJobs).map((job, index) => (
                                             <JobCard
@@ -373,16 +441,24 @@ export function JobListingPage() {
                                         ))}
                                     </>
                                 )}
+
+                                {isError && loadedJobs.length > 0 && (
+                                    <div className="flex items-center justify-center gap-3 rounded-xl border border-[var(--bhn-error-200)] bg-[var(--bhn-error-50)] p-3 text-sm text-[var(--bhn-error-700)]" role="alert">
+                                        <span>Could not load the next page of jobs.</span>
+                                        <Button size="sm" variant="secondary" onClick={retryJobs}>Retry</Button>
+                                    </div>
+                                )}
                             </div>
 
-                            {effectiveTotal > PAGE_SIZE && (
+                            {(showLoadMore || showViewLess) && (
                                 <div className="flex justify-center gap-3 pt-6">
                                     {showLoadMore && (
                                         <Button
                                             onClick={handleLoadMore}
+                                            disabled={isFetching}
                                             className="px-10 py-3 rounded-xl"
                                         >
-                                            Load More Jobs
+                                            {isFetching ? "Loading jobs..." : visibleJobs < filteredJobs.length ? "Show more jobs" : "Load More Jobs"}
                                         </Button>
                                     )}
 

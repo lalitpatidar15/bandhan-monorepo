@@ -13,11 +13,11 @@ test("customer return creation is scoped to an owned order and derives commercia
   assert.doesNotMatch(source, /const \{ orderId, reason, amount,/);
 });
 
-test("only sellers and admins can approve, reject, or refund returns", () => {
+test("sellers can approve or reject returns, but only admins can confirm refunds", () => {
   const source = read("routes/ecommUser/returnRoutes.js");
   assert.ok(source.includes('approve/:id", auth, requireRole("admin","seller")'));
   assert.ok(source.includes('reject/:id", auth, requireRole("admin","seller")'));
-  assert.ok(source.includes('refund/:id", auth, requireRole("admin","seller")'));
+  assert.ok(source.includes('refund/:id", auth, requireRole("admin")'));
   assert.match(read("controllers/ecommUser/returnController.js"), /String\(request\.sellerId\) !== String\(userId\)/);
 });
 

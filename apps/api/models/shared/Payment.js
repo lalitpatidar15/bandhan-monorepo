@@ -396,6 +396,10 @@ const paymentSchema = new mongoose.Schema({
         unique:true,
         sparse:true
     },
+    idempotencyKey: {
+        type: String,
+        trim: true,
+    },
 
     transactionId:{
         type:String,
@@ -512,5 +516,6 @@ const paymentSchema = new mongoose.Schema({
 });
 
 paymentSchema.index({ userId: 1, orderId: 1 });
+paymentSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("Payment",paymentSchema);

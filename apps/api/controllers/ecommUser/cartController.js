@@ -127,6 +127,7 @@ exports.addToCart = async (req, res) => {
       }
     }
 
+    cart.revision = Number(cart.revision || 0) + 1;
     await cart.save();
 
     res.json({ success: true, message: "Item added to cart", cart });
@@ -214,6 +215,7 @@ exports.updateCartItem = async (req, res) => {
       item.quantity = quantity;
     }
 
+    cart.revision = Number(cart.revision || 0) + 1;
     await cart.save();
 
     res.json({ success: true, message: "Cart updated", cart });
@@ -245,6 +247,7 @@ exports.removeFromCart = async (req, res) => {
       (item) => !(item[matchKey] && item[matchKey].toString() === matchVal)
     );
 
+    cart.revision = Number(cart.revision || 0) + 1;
     await cart.save();
 
     res.json({ success: true, message: "Item removed", cart });
@@ -263,7 +266,7 @@ exports.clearCart = async (req, res) => {
   try {
     await Cart.findOneAndUpdate(
       { userId: req.user.id },
-      { items: [] }
+      { $set: { items: [] }, $inc: { revision: 1 } }
     );
 
     res.json({
@@ -351,7 +354,7 @@ exports.checkoutBooking = async (req, res) => {
 
     await Cart.findOneAndUpdate(
       { userId: booking.userId },
-      { items: [] }
+      { $set: { items: [] }, $inc: { revision: 1 } }
     );
 
     res.json(formatBookingPaymentResponse(updatedBooking, "Checkout completed"));

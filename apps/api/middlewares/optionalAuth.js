@@ -6,8 +6,8 @@ module.exports = (req, _res, next) => {
 
   try {
     req.user = jwt.verify(token, process.env.JWT_SECRET);
-  } catch {
-    console.error("Error in middlewares/optionalAuth.js:", err);
+  } catch (error) {
+    console.error("Error in middlewares/optionalAuth.js:", error);
 
     req.user = undefined;
   }

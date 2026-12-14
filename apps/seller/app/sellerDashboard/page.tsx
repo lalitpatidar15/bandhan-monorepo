@@ -1,8 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useSyncExternalStore } from "react";
 import {
     Wallet,
     ShoppingBag,
@@ -10,12 +8,12 @@ import {
     Star,
     Download,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import Sidebar from "../../components/Sidebar";
 import SellerHeader from "../../components/SellerHeader";
 import { apiGet } from "@/lib/api";
 import { getCustomerName } from "../../lib/customer";
-import { useGetInventoryProductsQuery, useGetInventoryStatsQuery } from "@/lib/store/api/inventoryApi";
-import { useGetSellerQuotesQuery } from "@/lib/store/api/chatApi";
+import { useGetInventoryProductsQuery } from "@/lib/store/api/inventoryApi";
 import {
     StatCard,
     PageHeader,
@@ -24,16 +22,36 @@ import {
     Button,
     Card,
     SectionHeader,
-    Skeleton,
 } from "@bandhan/ui";
 
+type RevenueDay = { label: string; total: number; height: number };
+
+function subscribeToStorage(callback: () => void) {
+    window.addEventListener("storage", callback);
+    return () => window.removeEventListener("storage", callback);
+}
+
+function getStoredUserName() {
+    return localStorage.getItem("userName") || "Seller";
+}
+
 export default function SellerDashboard() {
-    const [userName, setUserName] = useState("Seller");
+    const router = useRouter();
+    const userName = useSyncExternalStore(subscribeToStorage, getStoredUserName, () => "Seller");
+    const [availableBalance, setAvailableBalance] = useState<number | null>(null);
+    const [dashboardLoadError, setDashboardLoadError] = useState<string | null>(null);
+    const [hasLoadedDashboard, setHasLoadedDashboard] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
     const [stats, setStats] = useState<Array<{
         title: string;
         value: string;
         badge?: string;
-    }>>([]);
+    }>>([
+        { title: "ORDER VALUE", value: "—" },
+        { title: "TOTAL ORDERS", value: "—" },
+        { title: "PENDING ORDERS", value: "—" },
+        { title: "SELLER RATING", value: "—" },
+    ]);
     const [recentOrders, setRecentOrders] = useState<Array<{
         id: string;
         customer: string;
@@ -41,12 +59,10 @@ export default function SellerDashboard() {
         amount: string;
         status: string;
     }>>([]);
-    const [dailyRevenue, setDailyRevenue] = useState<number[]>([0, 0, 0, 0, 0, 0, 0]);
+    const [dailyRevenue, setDailyRevenue] = useState<RevenueDay[]>([]);
     const [topServices, setTopServices] = useState<Array<{ title: string; sales: string; image?: string }>>([]);
     const [recentActivities, setRecentActivities] = useState<Array<{ text: string; time: string; icon: string }>>([]);
     const { data: inventoryProductsData } = useGetInventoryProductsQuery({ limit: 100 });
-    const { data: inventoryStatsData } = useGetInventoryStatsQuery();
-    const { data: sellerQuotesData } = useGetSellerQuotesQuery();
 
     const getSafeImageSrc = (value?: string, fallback = "/Container3.png") => {
         if (typeof value !== "string") return fallback;
@@ -55,22 +71,20 @@ export default function SellerDashboard() {
     };
 
     useEffect(() => {
-        const storedName = typeof window !== "undefined" ? localStorage.getItem("userName") : null;
-
-        if (storedName) {
-            setUserName(storedName);
-        }
-
         const loadDashboard = async () => {
             try {
-                const [ordersStats, ordersList, inventoryStats, inventoryProducts] = await Promise.all([
-                    apiGet<{ success: boolean; data: { total?: number; pending?: number; confirmed?: number; completed?: number } }>('/orders/stats').catch(() => ({ success: false, data: { total: 0, pending: 0, confirmed: 0, completed: 0 } })),
-                    apiGet<{ success: boolean; orders?: Array<Record<string, unknown>> }>('/orders').catch(() => ({ success: false, orders: [] })),
-                    Promise.resolve(inventoryStatsData || { data: { total: 0 } }),
+                const [ordersStats, ordersList, earningsSummary, inventoryProducts] = await Promise.all([
+                    apiGet<{ success: boolean; data: { total?: number; pending?: number; confirmed?: number; completed?: number } }>('/orders/stats'),
+                    apiGet<{ success: boolean; orders?: Array<Record<string, unknown>> }>('/orders'),
+                    apiGet<{ success: boolean; availableBalance?: number }>('/earnings/summary').catch(() => null),
                     Promise.resolve(inventoryProductsData || { products: [] }),
                 ]);
 
+                setDashboardLoadError(null);
                 const allOrders = Array.isArray(ordersList.orders) ? ordersList.orders : [];
+                setAvailableBalance(
+                    earningsSummary ? Number(earningsSummary.availableBalance ?? 0) : null,
+                );
                 const toRecord = (value: unknown): Record<string, unknown> | null =>
                     typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
 
@@ -81,21 +95,9 @@ export default function SellerDashboard() {
                     ? products.reduce((sum, item) => sum + Number(item.rating || 0), 0) / products.length
                     : 0;
 
-                const normalizeCustomerName = (order: Record<string, unknown>) => {
-                    const buyer = toRecord(order.buyerId) || toRecord(order.customer) || toRecord(order.user);
-                    return String(
-                        order.customerName ||
-                        order.buyerName ||
-                        order.userName ||
-                        buyer?.name ||
-                        buyer?.fullName ||
-                        "Customer"
-                    );
-                };
-
                 setStats([
                     {
-                        title: "TOTAL REVENUE",
+                        title: "ORDER VALUE",
                         value: `₹${Math.round(totalRevenue).toLocaleString()}`,
                         badge: "Live",
                     },
@@ -140,26 +142,37 @@ export default function SellerDashboard() {
                     })
                 );
 
-                const dayTotals = [0, 0, 0, 0, 0, 0, 0];
+                const dayStarts = Array.from({ length: 7 }, (_, index) => {
+                    const date = new Date();
+                    date.setHours(0, 0, 0, 0);
+                    date.setDate(date.getDate() - (6 - index));
+                    return date;
+                });
+                const dayTotals = dayStarts.map(() => 0);
                 allOrders.forEach((o) => {
                     const created = o.createdAt || o.created_at;
                     if (created) {
                         const d = new Date(created as string);
-                        const day = d.getDay();
-                        dayTotals[day] += Number(o.amount || 0);
+                        d.setHours(0, 0, 0, 0);
+                        const dayIndex = dayStarts.findIndex((date) => date.getTime() === d.getTime());
+                        if (dayIndex >= 0) dayTotals[dayIndex] += Number(o.amount || 0);
                     }
                 });
                 const maxDay = Math.max(...dayTotals, 1);
-                setDailyRevenue(dayTotals.map((v) => Math.round((v / maxDay) * 120)));
+                setDailyRevenue(dayTotals.map((total, index) => ({
+                    label: dayStarts[index].toLocaleDateString("en-IN", { weekday: "short" }),
+                    total,
+                    height: total > 0 ? Math.max(Math.round((total / maxDay) * 120), 4) : 2,
+                })));
 
                 const sortedProducts = [...products]
-                    .sort((a, b) => Number((b as any).sales || (b as any).orderCount || 0) - Number((a as any).sales || (a as any).orderCount || 0))
+                    .sort((a, b) => Number(b.sales || b.orderCount || 0) - Number(a.sales || a.orderCount || 0))
                     .slice(0, 3);
                 setTopServices(
                     sortedProducts.length > 0
-                        ? sortedProducts.map((p: any) => ({
+                        ? sortedProducts.map((p) => ({
                             title: p.title || p.name || "Service",
-                            sales: `${p.sales || p.orderCount || 0} sales this month`,
+                            sales: `${p.sales || p.orderCount || 0} sales`,
                             image: p.images?.[0] || p.image || "",
                         }))
                         : []
@@ -167,18 +180,32 @@ export default function SellerDashboard() {
 
                 const latestOrders = allOrders.slice(0, 3);
                 const activities: Array<{ text: string; time: string; icon: string }> = [];
-                latestOrders.forEach((o, i) => {
+                latestOrders.forEach((o) => {
                     const status = String(o.orderStatus || o.status || "").toLowerCase();
+                    const createdAt = o.createdAt || o.created_at;
+                    const createdAtTimestamp = createdAt ? new Date(String(createdAt)).getTime() : Number.NaN;
+                    const ageMinutes = Number.isFinite(createdAtTimestamp)
+                        ? Math.max(0, Math.floor((Date.now() - createdAtTimestamp) / 60_000))
+                        : null;
+                    const activityTime = ageMinutes === null
+                        ? "Recently"
+                        : ageMinutes < 1
+                            ? "Just now"
+                            : ageMinutes < 60
+                                ? `${ageMinutes}m ago`
+                                : ageMinutes < 1_440
+                                    ? `${Math.floor(ageMinutes / 60)}h ago`
+                                    : `${Math.floor(ageMinutes / 1_440)}d ago`;
                     if (status === "completed") {
                         activities.push({
                             text: `Order #ORD-${String(o._id || o.id || "").slice(-5)} completed.`,
-                            time: `${i + 1} hour${i > 0 ? "s" : ""} ago`,
+                            time: activityTime,
                             icon: "/Container1.png",
                         });
                     } else if (status === "confirmed" || status === "pending") {
                         activities.push({
                             text: `New order from ${getCustomerName(o)}.`,
-                            time: `${i + 1} hour${i > 0 ? "s" : ""} ago`,
+                            time: activityTime,
                             icon: "/Background2.png",
                         });
                     }
@@ -193,14 +220,24 @@ export default function SellerDashboard() {
                 setRecentActivities(activities);
             } catch (error) {
                 console.error("Failed to load dashboard data", error);
+                setDashboardLoadError("Unable to load current order data. Retry to see up-to-date dashboard figures.");
+                setAvailableBalance(null);
+                setStats([
+                    { title: "ORDER VALUE", value: "—" },
+                    { title: "TOTAL ORDERS", value: "—" },
+                    { title: "PENDING ORDERS", value: "—" },
+                    { title: "SELLER RATING", value: "—" },
+                ]);
                 setRecentOrders([]);
                 setTopServices([]);
                 setRecentActivities([{ text: "No recent activity", time: "", icon: "/Background3.png" }]);
+            } finally {
+                setHasLoadedDashboard(true);
             }
         };
 
         loadDashboard();
-    }, [inventoryProductsData, inventoryStatsData, sellerQuotesData]);
+    }, [inventoryProductsData, reloadKey]);
 
     // Modern components
     const iconComponents = useMemo(() => [Wallet, ShoppingBag, Clock, Star], []);
@@ -236,6 +273,15 @@ export default function SellerDashboard() {
                             </Button>
                         }
                     />
+
+                    {dashboardLoadError && (
+                        <Card className="mb-6">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <p role="alert" className="text-sm text-[var(--bhn-error-600)]">{dashboardLoadError}</p>
+                                <Button variant="secondary" onClick={() => setReloadKey((key) => key + 1)}>Retry</Button>
+                            </div>
+                        </Card>
+                    )}
 
                     {/* STATS */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-4">
@@ -281,22 +327,19 @@ export default function SellerDashboard() {
                                     ]}
                                 />
 
-                                {/* BARS */}
-                                <div className="h-[240px] flex items-end justify-between gap-3">
-
-                                    {dailyRevenue.map((height, index) => (
-                                        <div
-                                            key={index}
-                                            className="flex flex-col items-center gap-3 flex-1"
-                                        >
+                                <div className="flex h-[240px] items-end justify-between gap-3" aria-label="Daily order revenue for the last seven days">
+                                    {!hasLoadedDashboard ? (
+                                        <p className="w-full text-center text-sm text-[var(--bhn-text-muted)]">Loading revenue…</p>
+                                    ) : dailyRevenue.every((day) => day.total === 0) ? (
+                                        <p className="w-full text-center text-sm text-[var(--bhn-text-muted)]">No order revenue in the last seven days.</p>
+                                    ) : dailyRevenue.map((day) => (
+                                        <div key={day.label} className="flex flex-1 flex-col items-center gap-3">
                                             <div
-                                                className="w-full bg-[var(--bhn-brand-200)] rounded-md"
-                                                style={{ height: `${Math.max(height, 2)}px` }}
+                                                className="w-full rounded-md bg-[var(--bhn-brand-200)]"
+                                                style={{ height: `${day.height}px` }}
+                                                title={`${day.label}: ₹${day.total.toLocaleString("en-IN")}`}
                                             />
-
-                                            <span className="text-xs text-[var(--bhn-text-soft)]">
-                                                {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][index]}
-                                            </span>
+                                            <span className="text-xs text-[var(--bhn-text-soft)]">{day.label}</span>
                                         </div>
                                     ))}
                                 </div>
@@ -334,8 +377,15 @@ export default function SellerDashboard() {
 
                                         <tbody>
 
-                                            {recentOrders.map((order, index) => (
-                                                <tr key={index}>
+                                            {recentOrders.length === 0 && (
+                                                <tr>
+                                                    <td colSpan={5} className="py-8 text-center text-sm text-[var(--bhn-text-muted)]">
+                                                        {hasLoadedDashboard ? "No orders yet. New customer orders will appear here." : "Loading recent orders…"}
+                                                    </td>
+                                                </tr>
+                                            )}
+                                            {recentOrders.map((order) => (
+                                                <tr key={order.id}>
                                                     <td className="font-semibold text-[var(--bhn-text)]">
                                                         {order.id}
                                                     </td>
@@ -381,26 +431,10 @@ export default function SellerDashboard() {
                                 </p>
 
                                 <h2 className="text-[42px] font-semibold text-[var(--bhn-text)] mt-1">
-                                    {stats[0]?.value || "₹0"}
+                                    {availableBalance === null ? "—" : `₹${availableBalance.toLocaleString("en-IN")}`}
                                 </h2>
 
-                                <div className="mt-4">
-
-                                    <div className="flex justify-between text-sm text-[var(--bhn-text-muted)] mb-2">
-                                        <span>Commission Goal</span>
-                                        <span>₹{Math.round(Number(stats[0]?.value.replace(/[₹,]/g, "") || 0) * 0.1).toLocaleString()} / ₹{Math.round(Number(stats[0]?.value.replace(/[₹,]/g, "") || 0) * 0.2).toLocaleString()}</span>
-                                    </div>
-
-                                    <div className="w-full h-2 rounded-full bg-[var(--bhn-surface-3)]">
-                                        <div className="h-full bg-[var(--bhn-brand-600)] rounded-full" style={{ width: "80%" }} />
-                                    </div>
-
-                                    <p className="text-xs text-[var(--bhn-text-soft)] mt-3">
-                                        20% commission deducted at payout.
-                                    </p>
-                                </div>
-
-                                <Button variant="primary" block className="mt-4">
+                                <Button variant="primary" block className="mt-4" onClick={() => router.push("/withdraw")}>
                                     Withdraw Funds
                                 </Button>
                             </Card>
@@ -409,13 +443,13 @@ export default function SellerDashboard() {
                             <Card padded>
 
                                 <h3 className="text-[24px] font-display text-[var(--bhn-text)] mb-5">
-                                    Top Services
+                                    Top Products
                                 </h3>
 
                                 <div className="space-y-5">
 
                                     {(topServices.length > 0 ? topServices : [
-                                        { title: "No services yet", sales: "", image: "" },
+                                        { title: "No products yet", sales: "", image: "" },
                                     ]).map((item, i) => (
                                         <button
                                             key={i}

@@ -12,7 +12,37 @@ type OrderData = {
   amount?: number;
   currency?: string;
   receipt?: string;
+  planName?: string;
+  idempotencyKey?: string;
 };
+
+function getPlanPaymentKey(planName: string) {
+  const storageKey = `bandhan:job-plan-payment:${encodeURIComponent(planName)}`;
+  try {
+    const storedKey = window.sessionStorage.getItem(storageKey);
+    if (storedKey) return { storageKey, key: storedKey };
+  } catch (error) {
+    console.warn("Unable to read the job plan payment retry key", error);
+  }
+
+  const key = window.crypto.randomUUID();
+  try {
+    window.sessionStorage.setItem(storageKey, key);
+  } catch (error) {
+    console.warn("Unable to persist the job plan payment retry key", error);
+  }
+  return { storageKey, key };
+}
+
+function clearPlanPaymentKey(order: OrderData) {
+  if (!order.planName) return;
+  const storageKey = `bandhan:job-plan-payment:${encodeURIComponent(order.planName)}`;
+  try {
+    window.sessionStorage.removeItem(storageKey);
+  } catch (error) {
+    console.warn("Unable to clear the completed job plan payment retry key", error);
+  }
+}
 
 function PromoteJobPageContent() {
   const router = useRouter();
@@ -222,6 +252,7 @@ function PromoteJobPageContent() {
       });
 
       if (verifyRes?.success) {
+        clearPlanPaymentKey(order);
         setPaymentStep("done");
         await fetchCurrentPlan();
         router.replace("/jobposter/dashboard?subscription=success");
@@ -255,6 +286,7 @@ function PromoteJobPageContent() {
         paymentFor: "plan",
         planName: plan.name,
         amount: plan.price,
+        idempotencyKey: getPlanPaymentKey(plan.name).key,
       };
 
       const orderRes = await createOrderAPI(payload);
@@ -264,6 +296,8 @@ function PromoteJobPageContent() {
         orderId: data.orderId ?? data.order_id ?? data.id,
         amount: data.amount ?? data.totalAmount ?? data.paymentAmount,
         currency: data.currency ?? data.currency_code ?? "INR",
+        planName: data.planName ?? plan.name,
+        idempotencyKey: data.idempotencyKey ?? payload.idempotencyKey,
       };
 
       if (normalizedOrder.orderId) {

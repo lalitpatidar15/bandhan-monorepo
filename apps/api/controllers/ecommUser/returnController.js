@@ -159,7 +159,23 @@ exports.rejectReturn = async (req, res) => {
 
 exports.refundReturn = async (req, res) => {
   try {
+    if (!isAdmin(req)) {
+      return res.status(403).json({ success: false, message: "Only an admin can confirm a refund" });
+    }
     const data = await findManagedReturn(req, req.params.id);
+    if (data.status !== "Approved") {
+      return res.status(409).json({ success: false, message: "Approve the return before confirming its refund" });
+    }
+    const order = await Order.findById(data.orderId);
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Order not found for this return" });
+    }
+    if (Number(order.refundedAmount || 0) < Number(data.amount || order.amount || 0) - 0.01) {
+      return res.status(409).json({
+        success: false,
+        message: "Process the payment refund from the order before marking this return refunded",
+      });
+    }
     data.status = "Refunded";
     await data.save();
     res.json({ success: true, return: data });

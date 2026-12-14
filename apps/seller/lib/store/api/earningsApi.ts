@@ -6,17 +6,22 @@ const API_BASE_URL =
 interface ApiResponse<T> {
   success: boolean;
   data: T;
-  total?: number;
-  page?: number;
-  pages?: number;
+}
+
+interface EarningsSummary {
+  totalEarnings: number;
+  totalCommission: number;
+  netEarnings: number;
+  pendingPayout: number;
 }
 
 interface Earning {
   _id: string;
   sellerId?: string;
+  transactionId?: string;
   amount?: number;
   commission?: number;
-  netAmount?: number;
+  net?: number;
   orderId?: string;
   status?: string;
   createdAt: string;
@@ -25,9 +30,11 @@ interface Earning {
 interface Payout {
   _id: string;
   sellerId?: string;
-  amount?: number;
+  period?: string;
+  netPayable?: number;
   status?: string;
-  method?: string;
+  paymentMethod?: string;
+  transactionId?: string;
   createdAt: string;
 }
 
@@ -45,35 +52,55 @@ export const earningsApi = createApi({
   }),
   tagTypes: ["Earning", "Payout"],
   endpoints: (builder) => ({
-    getEarnings: builder.query<ApiResponse<Earning[]>, { page?: number; limit?: number }>({
-      query: ({ page = 1, limit = 20 }) => ({
-        url: `/api/earnings?page=${page}&limit=${limit}`,
-        method: "GET",
+    getEarnings: builder.query<ApiResponse<Earning[]>, void>({
+      query: () => ({ url: "/earnings/transactions", method: "GET" }),
+      transformResponse: (response: { success: boolean; transactions: Earning[] }) => ({
+        success: response.success,
+        data: response.transactions,
       }),
       providesTags: [{ type: "Earning", id: "LIST" }],
     }),
 
     getEarningsSummary: builder.query<
-      ApiResponse<{ totalEarnings: number; totalCommission: number; netEarnings: number; pendingPayout: number }>,
+      ApiResponse<EarningsSummary>,
       void
     >({
       query: () => ({ url: "/earnings/summary", method: "GET" }),
+      transformResponse: (response: {
+        success: boolean;
+        totalEarnings: number;
+        commission: number;
+        availableBalance: number;
+        pendingPayouts: number;
+      }) => ({
+        success: response.success,
+        data: {
+          totalEarnings: response.totalEarnings,
+          totalCommission: response.commission,
+          netEarnings: response.availableBalance,
+          pendingPayout: response.pendingPayouts,
+        },
+      }),
       providesTags: [{ type: "Earning", id: "SUMMARY" }],
     }),
 
-    getPayouts: builder.query<ApiResponse<Payout[]>, { page?: number; limit?: number }>({
-      query: ({ page = 1, limit = 20 }) => ({
-        url: `/api/earnings/payouts?page=${page}&limit=${limit}`,
+    getPayouts: builder.query<ApiResponse<Payout[]>, void>({
+      query: () => ({
+        url: "/settlements",
         method: "GET",
       }),
       providesTags: [{ type: "Payout", id: "LIST" }],
     }),
 
-    requestPayout: builder.mutation<ApiResponse<Payout>, { amount: number; method: string }>({
+    requestPayout: builder.mutation<ApiResponse<Payout>, { amount: number; method: string; idempotencyKey: string }>({
       query: (body) => ({
         url: "/earnings/withdraw",
         method: "POST",
-        body,
+        body: {
+          amount: body.amount,
+          paymentMethod: body.method,
+          idempotencyKey: body.idempotencyKey,
+        },
       }),
       invalidatesTags: [{ type: "Payout", id: "LIST" }, { type: "Earning", id: "SUMMARY" }],
     }),

@@ -1,16 +1,6 @@
-"use client";
-
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { redirect } from "next/navigation";
+import { centralLoginUrl } from "@/lib/session";
 
 export default function JobPosterRoot() {
-  const router = useRouter();
-
-  useEffect(() => {
-    // Redirect to login if not authenticated, or to dashboard if authenticated
-    // For now, redirect to login
-    router.push("/jobposter/login");
-  }, [router]);
-
-  return null;
+  redirect(centralLoginUrl());
 }

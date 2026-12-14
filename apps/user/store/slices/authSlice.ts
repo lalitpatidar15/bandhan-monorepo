@@ -37,6 +37,25 @@ function userFromToken(token: string): AuthUser | null {
   } catch { return null; }
 }
 
+function isAuthUser(value: unknown): value is AuthUser {
+  if (!value || typeof value !== 'object') return false;
+  const user = value as Partial<AuthUser>;
+  return typeof user.id === 'string' && user.id.length > 0 && typeof user.name === 'string' && user.name.length > 0;
+}
+
+function readCookieToken(): string | null {
+  const cookie = document.cookie
+    .split("; ")
+    .find((entry) => entry.startsWith("bandhan_user_token="));
+  if (!cookie) return null;
+
+  try {
+    return decodeURIComponent(cookie.slice("bandhan_user_token=".length));
+  } catch {
+    return null;
+  }
+}
+
 const authSlice = createSlice({
   name: 'auth',
   initialState,
@@ -64,23 +83,41 @@ const authSlice = createSlice({
     },
     initializeAuth: (state) => {
       if (typeof window !== 'undefined') {
-        const token = localStorage.getItem('auth_token');
-        const user = localStorage.getItem('auth_user');
-        if (token && isValidStoredToken(token)) {
+        const storedToken = localStorage.getItem('auth_token');
+        const token = [storedToken, readCookieToken()].find(
+          (candidate): candidate is string => Boolean(candidate && isValidStoredToken(candidate)),
+        );
+        if (token) {
           try {
+            let cachedUser: unknown = null;
+            const storedUser = localStorage.getItem('auth_user');
+            if (storedUser) {
+              try {
+                cachedUser = JSON.parse(storedUser);
+              } catch {
+                cachedUser = null;
+              }
+            }
+            const user = isAuthUser(cachedUser) ? cachedUser : userFromToken(token);
+            if (!isAuthUser(user)) throw new Error('Session is missing user information');
+
             state.token = token;
-            state.user = user ? JSON.parse(user) : userFromToken(token);
-            if (!state.user) throw new Error('Session is missing user information');
+            state.user = user;
+            localStorage.setItem('auth_token', token);
             localStorage.setItem('auth_user', JSON.stringify(state.user));
             const secure = window.location.protocol === 'https:' ? '; Secure' : '';
             document.cookie = `bandhan_user_token=${encodeURIComponent(token)}; Path=/; Max-Age=${7 * 24 * 60 * 60}; SameSite=Lax${secure}`;
           } catch {
+            state.token = null;
+            state.user = null;
             localStorage.removeItem('auth_token');
             localStorage.removeItem('auth_user');
+            document.cookie = 'bandhan_user_token=; Path=/; Max-Age=0; SameSite=Lax';
           }
         } else {
           localStorage.removeItem('auth_token');
           localStorage.removeItem('auth_user');
+          document.cookie = 'bandhan_user_token=; Path=/; Max-Age=0; SameSite=Lax';
         }
       }
       state.isInitialized = true;

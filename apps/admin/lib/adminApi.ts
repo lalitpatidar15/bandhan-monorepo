@@ -99,9 +99,17 @@ export type AdminUser = {
   id: string;
   name: string;
   email: string;
+  phone: string;
   role: string;
   status: 'active' | 'inactive';
+  emailVerified: boolean;
+  isProfileComplete: boolean;
   createdAt: string;
+};
+
+export type AdminUsersPage = {
+  users: AdminUser[];
+  pagination: { total: number; page: number; limit: number; pages: number };
 };
 
 export type AdminProduct = {
@@ -496,6 +504,7 @@ export type AdminJobPosterDetailed = {
   companySize: string;
   profileCompleted: boolean;
   websiteUrl: string;
+  accountStatus: 'active' | 'banned';
   totalJobs: number;
   activeJobs: number;
   totalApplications: number;
@@ -678,10 +687,31 @@ const normalizeUsers = (payload: unknown): AdminUser[] => {
     id: String(user._id || user.id || ''),
     name: String(user.fullName || user.name || 'Unknown User'),
     email: String(user.email || ''),
+    phone: String(user.phone || ''),
     role: String(user.role || 'user'),
     status: user.status === 'inactive' ? 'inactive' : 'active',
+    emailVerified: Boolean(user.emailVerified),
+    isProfileComplete: Boolean(user.isProfileComplete),
     createdAt: String(user.createdAt || ''),
   }));
+};
+
+const normalizeUsersPage = (payload: unknown): AdminUsersPage => {
+  const response = payload as {
+    data?: unknown;
+    pagination?: Partial<AdminUsersPage['pagination']>;
+  } | null;
+  const users = normalizeUsers(response);
+  const pagination = response?.pagination;
+  return {
+    users,
+    pagination: {
+      total: Number(pagination?.total) || users.length,
+      page: Number(pagination?.page) || 1,
+      limit: Number(pagination?.limit) || users.length,
+      pages: Number(pagination?.pages) || (users.length ? 1 : 0),
+    },
+  };
 };
 
 const normalizeProducts = (payload: unknown): AdminProduct[] => {
@@ -1251,6 +1281,7 @@ const normalizeJobPostersDetailed = (payload: unknown): AdminJobPosterDetailed[]
     companySize: String(p.companySize || ''),
     profileCompleted: Boolean(p.profileCompleted),
     websiteUrl: String(p.websiteUrl || ''),
+    accountStatus: p.accountStatus === 'banned' ? 'banned' : 'active',
     totalJobs: Number(p.totalJobs || 0),
     activeJobs: Number(p.activeJobs || 0),
     totalApplications: Number(p.totalApplications || 0),
@@ -1588,16 +1619,21 @@ export const adminApi = createApi({
       query: () => '/admin/dashboard/stats',
       providesTags: ['AdminDashboard'],
     }),
-    getUsers: builder.query<AdminUser[], void>({
-      query: () => '/admin/users',
+    getUsers: builder.query<AdminUser[], { limit?: number } | void>({
+      query: (params) => ({ url: '/admin/users', params: params || { limit: 100 } }),
       transformResponse: (response: unknown) => normalizeUsers(response),
       providesTags: ['AdminUsers'],
     }),
-    createUser: builder.mutation<unknown, { fullName: string; email: string; phone?: string; role: string; status: string }>({
+    getUsersPage: builder.query<AdminUsersPage, { page: number; limit: number; search?: string }>({
+      query: (params) => ({ url: '/admin/users', params }),
+      transformResponse: (response: unknown) => normalizeUsersPage(response),
+      providesTags: ['AdminUsers'],
+    }),
+    createUser: builder.mutation<unknown, { fullName: string; email: string; phone?: string; role: string; status: string; emailVerified?: boolean; isProfileComplete?: boolean }>({
       query: (body) => ({ url: '/admin/users', method: 'POST', body }),
       invalidatesTags: ['AdminUsers', 'AdminDashboard'],
     }),
-    updateUser: builder.mutation<unknown, { id: string; fullName: string; email: string; phone?: string; role: string; status: string }>({
+    updateUser: builder.mutation<unknown, { id: string; fullName: string; email: string; phone?: string; role: string; status: string; emailVerified?: boolean; isProfileComplete?: boolean }>({
       query: ({ id, ...body }) => ({ url: `/admin/users/${id}`, method: 'PUT', body }),
       invalidatesTags: ['AdminUsers', 'AdminDashboard'],
     }),
@@ -2314,6 +2350,7 @@ export const {
   useLoginMutation,
   useGetDashboardStatsQuery,
   useGetUsersQuery,
+  useGetUsersPageQuery,
   useCreateUserMutation,
   useUpdateUserMutation,
   useDeleteUserMutation,

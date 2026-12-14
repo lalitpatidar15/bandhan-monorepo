@@ -1,23 +1,9 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { isPrivateRoute } from "@/lib/privateRoutes";
-
-const subscribeToHydration = () => () => undefined;
-const getClientHydrationSnapshot = () => true;
-const getServerHydrationSnapshot = () => false;
-
-function isValidToken(token: string) {
-  try {
-    const encoded = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "=");
-    const payload = JSON.parse(atob(padded));
-    return !payload.exp || payload.exp * 1000 > Date.now();
-  } catch {
-    return false;
-  }
-}
+import { useAppSelector } from "@/hooks/useAppSelector";
 
 function clearSession() {
   localStorage.removeItem("auth_token");
@@ -28,26 +14,19 @@ function clearSession() {
 export default function RouteGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const hydrated = useSyncExternalStore(
-    subscribeToHydration,
-    getClientHydrationSnapshot,
-    getServerHydrationSnapshot
-  );
+  const { isInitialized, token } = useAppSelector((state) => state.auth);
   const protectedRoute = isPrivateRoute(pathname);
-  const hasValidSession =
-    hydrated &&
-    typeof window !== "undefined" &&
-    Boolean(localStorage.getItem("auth_token") && isValidToken(localStorage.getItem("auth_token")!));
+  const hasValidSession = isInitialized && Boolean(token);
 
   useEffect(() => {
-    if (!hydrated || !protectedRoute || hasValidSession) return;
+    if (!isInitialized || !protectedRoute || hasValidSession) return;
 
     clearSession();
     const returnTo = `${pathname}${window.location.search}`;
     router.replace(`/login?next=${encodeURIComponent(returnTo)}`);
-  }, [hasValidSession, hydrated, pathname, protectedRoute, router]);
+  }, [hasValidSession, isInitialized, pathname, protectedRoute, router]);
 
-  if (protectedRoute && !hasValidSession) {
+  if (protectedRoute && (!isInitialized || !hasValidSession)) {
     return <div className="min-h-screen bg-[var(--bhn-surface-2)]" aria-label="Checking authentication" />;
   }
   return children;

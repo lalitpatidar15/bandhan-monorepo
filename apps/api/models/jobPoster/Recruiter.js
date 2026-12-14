@@ -111,6 +111,12 @@ companySize:{
     role:{
         type:String,
         default:"recruiter"
+    },
+
+    accountStatus:{
+        type:String,
+        enum:["active", "banned"],
+        default:"active"
     }
 
 },{

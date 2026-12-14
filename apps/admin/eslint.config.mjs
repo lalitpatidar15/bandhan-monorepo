@@ -1,20 +1,16 @@
-import js from "@eslint/js";
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
-export default [
-  {
-    ignores: [".next", "node_modules"],
-  },
-  {
-    files: ["**/*.js", "**/*.ts", "**/*.jsx", "**/*.tsx"],
-    languageOptions: {
-      ecmaVersion: 2020,
-      sourceType: "module",
-      globals: {
-        React: "readonly",
-      },
-    },
-    rules: {
-      "react/react-in-jsx-scope": "off",
-    },
-  },
-];
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+  ]),
+]);
+
+export default eslintConfig;

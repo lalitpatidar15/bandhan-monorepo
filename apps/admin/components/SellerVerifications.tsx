@@ -13,7 +13,7 @@ const DOCUMENT_LABELS: Array<{ key: 'governmentId' | 'addressProof' | 'businessP
 ];
 
 export default function SellerVerifications() {
-  const { data: verifications = [], isLoading } = useGetSellerVerificationsQuery();
+  const { data: verifications = [], isLoading, isError, refetch } = useGetSellerVerificationsQuery();
   const [review, { isLoading: reviewing }] = useReviewSellerVerificationMutation();
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('pending');
@@ -45,7 +45,15 @@ export default function SellerVerifications() {
         }
       />
 
-      {isLoading ? (
+      {isError ? (
+        <Card>
+          <div className="flex flex-col items-center gap-2 py-10 text-center">
+            <p className="text-sm font-semibold text-[var(--bhn-text)]">Could not load seller verifications</p>
+            <p className="text-xs text-[var(--bhn-text-muted)]">The review queue may be unavailable. Try again before assuming there are no submissions.</p>
+            <Button variant="secondary" onClick={() => refetch()}>Retry</Button>
+          </div>
+        </Card>
+      ) : isLoading ? (
         <Card><p className="text-sm text-[var(--bhn-text-muted)]">Loading verification requests…</p></Card>
       ) : visible.length === 0 ? (
         <Card>

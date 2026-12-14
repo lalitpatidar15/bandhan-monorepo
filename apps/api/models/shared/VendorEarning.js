@@ -22,6 +22,7 @@ const vendorEarningSchema = new mongoose.Schema(
     platformServiceFeeShare: { type: Number, default: 0, min: 0 },
     netPayable: { type: Number, required: true, min: 0 },
     refundedAmount: { type: Number, default: 0, min: 0 },
+    refundIds: { type: [String], default: [] },
     status: { type: String, enum: ["pending", "paid", "partially_refunded", "refunded"], default: "pending" },
     paidAt: { type: Date },
     note: { type: String, trim: true },

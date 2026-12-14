@@ -9,6 +9,9 @@ const userSchema = new mongoose.Schema({
   fullName: String,
   phone: String,
   address: { type: String, default: "", trim: true },
+  gstNumber: { type: String, default: "", trim: true, uppercase: true },
+  payoutRequestLockId: { type: String, default: "" },
+  payoutRequestLockExpiresAt: { type: Date },
   profilePic: String,
   preferences: {
     notifications: { type: Boolean, default: true },

@@ -193,7 +193,7 @@ export function DataTable<T>({
       )}
 
       <div className="overflow-x-auto" style={stickyHeader ? { maxHeight: "calc(100vh - 300px)" } : {}}>
-        <table className="bhn-table" role="grid">
+        <table className="bhn-table">
           <thead>
             <tr style={stickyHeader ? { position: "sticky", top: 0, zIndex: 1, background: "var(--bhn-surface-2)" } : {}}>
               {selectable && (
@@ -210,19 +210,35 @@ export function DataTable<T>({
                 <th
                   key={column.key}
                   scope="col"
+                  aria-sort={
+                    column.sortable && sortable && sortConfig?.key === column.key
+                      ? sortConfig.direction === "asc" ? "ascending" : "descending"
+                      : column.sortable && sortable ? "none" : undefined
+                  }
                   style={{
                     width: column.width,
                     textAlign: column.align || "left",
-                    cursor: column.sortable ? "pointer" : "default",
                     userSelect: "none",
                   }}
                   className={column.className}
-                  onClick={() => column.sortable && handleSort(column.key)}
                 >
                   <div className="flex items-center gap-1.5">
-                    <span>{column.header}</span>
-                    {column.sortable && sortConfig?.key === column.key && (
-                      sortConfig.direction === "asc" ? <ChevronUp size={14} /> : <ChevronDown size={14} />
+                    {column.sortable && sortable ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSort(column.key)}
+                        aria-label={`Sort by ${column.header}${sortConfig?.key === column.key ? `, ${sortConfig.direction === "asc" ? "ascending" : "descending"}` : ""}`}
+                        className="inline-flex items-center gap-1.5 rounded-sm text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bhn-brand-600)]"
+                      >
+                        <span>{column.header}</span>
+                        {sortConfig?.key === column.key ? (
+                          sortConfig.direction === "asc"
+                            ? <ChevronUp size={14} aria-hidden="true" />
+                            : <ChevronDown size={14} aria-hidden="true" />
+                        ) : null}
+                      </button>
+                    ) : (
+                      <span>{column.header}</span>
                     )}
                     {column.filterable && filters[column.key] && (
                       <button
