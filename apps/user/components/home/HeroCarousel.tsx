@@ -25,15 +25,6 @@ export default function HeroCarousel() {
 
   return (
     <section className="bhn-home-hero" aria-labelledby="home-heading">
-      <Image
-        src="/venue.png"
-        alt="An elegant Indian celebration venue"
-        fill
-        priority
-        sizes="100vw"
-        className="bhn-home-hero-image"
-      />
-      <div className="bhn-home-hero-shade" aria-hidden="true" />
       <div className="bhn-home-hero-inner">
         <motion.div
           className="bhn-home-hero-copy"
@@ -64,6 +55,25 @@ export default function HeroCarousel() {
             <span>Popular:</span>
             {discoveryLinks.map((item) => <Link key={item.label} href={item.href}>{item.label}</Link>)}
           </motion.nav>
+        </motion.div>
+        <motion.div variants={itemVariants} className="bhn-home-hero-visual">
+          <div className="bhn-home-hero-image-frame">
+            <Image
+              src="/venue.png"
+              alt="An elegant Indian celebration venue"
+              fill
+              priority
+              sizes="(max-width: 900px) 100vw, 48vw"
+              className="bhn-home-hero-image"
+            />
+            <div className="bhn-home-hero-caption">
+              <span className="bhn-home-caption-icon" aria-hidden="true"><Sparkles size={17} /></span>
+              <div>
+                <p>Make room for meaningful moments</p>
+                <span>Venues, services and details for your celebration.</span>
+              </div>
+            </div>
+          </div>
         </motion.div>
       </div>
     </section>
