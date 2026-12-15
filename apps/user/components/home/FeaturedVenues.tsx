@@ -10,14 +10,14 @@ export default function FeaturedVenues() {
   const venues = (data?.venues || []).slice(0, 4);
 
   return (
-    <section className="bg-[var(--bhn-surface-2)] px-4 py-12 sm:px-6 md:py-16">
-      <div className="mx-auto max-w-7xl">
-        <div className="flex items-end justify-between mb-8">
+    <section className="bhn-home-section bhn-home-section--surface">
+      <div className="bhn-home-section-inner">
+        <div className="bhn-home-section-heading">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bhn-text)]">Handpicked venues</p>
-            <h2 className="mt-2 text-2xl font-bold text-[var(--bhn-text)] sm:text-3xl" style={{ fontFamily: 'var(--bhn-font-display)' }}>Featured venues</h2>
+            <p className="bhn-home-section-eyebrow">Handpicked venues</p>
+            <h2 className="bhn-home-section-title">Featured venues</h2>
           </div>
-          <a href="/venues" className="hidden items-center gap-1 text-sm font-semibold text-[var(--bhn-brand-700)] transition hover:text-[var(--bhn-brand-800)] sm:flex">
+          <a href="/venues" className="bhn-home-view-all hidden sm:inline-flex">
             View all <ArrowRight size={15} />
           </a>
         </div>
@@ -61,9 +61,11 @@ export default function FeaturedVenues() {
                       </span>
                     )}
                   </div>
-                  <div className="bhn-listing-card-meta">
-                    <RatingDisplay value={Number(venue.rating || 0)} max={5} showValue={true} size="sm" />
-                  </div>
+                  {Number(venue.rating) > 0 ? (
+                    <div className="bhn-listing-card-meta">
+                      <RatingDisplay value={Number(venue.rating)} max={5} showValue={true} size="sm" />
+                    </div>
+                  ) : null}
                 </div>
                 <div className="bhn-listing-card-footer">
                   <PriceDisplay current={venue.price ?? 0} currency="₹" unit="/ day" size="sm" />
@@ -81,6 +83,11 @@ export default function FeaturedVenues() {
             />
           </div>
         )}
+        <div className="mt-6 text-center sm:hidden">
+          <a href="/venues" className="bhn-home-view-all">
+            View all venues <ArrowRight size={15} />
+          </a>
+        </div>
       </div>
     </section>
   );

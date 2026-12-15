@@ -2,6 +2,7 @@
 
 import React, { FormEvent, useId, useState } from "react";
 import { Logo } from "@bandhan/ui";
+import { usePathname } from "next/navigation";
 import { getApiMessage } from "@/lib/apiError";
 import { useSubscribeNewsletterMutation } from "@/store/api/publicApi";
 
@@ -26,6 +27,7 @@ export default function Footer({
   variant = "full",
   className = "",
 }: FooterProps) {
+  const pathname = usePathname();
   const emailInputId = useId();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -227,35 +229,36 @@ export default function Footer({
   return (
     <footer className={`bg-[var(--bhn-surface-2)] text-[var(--bhn-text)] border-t border-[var(--bhn-border)] pt-12 pb-6 px-4 sm:px-6 ${className}`}>
       <div className="max-w-7xl mx-auto">
-        {/* Newsletter */}
-        <div className="grid gap-8 md:grid-cols-2 items-center border-b border-[var(--bhn-border)] pb-8">
-          <div>
-            <h3 className="text-[var(--bhn-text)] text-lg font-semibold">Stay inspired</h3>
-            <p className="text-sm text-[var(--bhn-text-muted)] mt-1 max-w-md">
-              Get curated ideas, vendor highlights and seasonal offers for your perfect event.
-            </p>
+        {pathname !== "/" ? (
+          <div className="grid gap-8 md:grid-cols-2 items-center border-b border-[var(--bhn-border)] pb-8">
+            <div>
+              <h3 className="text-[var(--bhn-text)] text-lg font-semibold">Stay inspired</h3>
+              <p className="text-sm text-[var(--bhn-text-muted)] mt-1 max-w-md">
+                Get curated ideas, vendor highlights and seasonal offers for your perfect event.
+              </p>
+            </div>
+            <form
+              onSubmit={handleSubscribe}
+              className="flex w-full max-w-md flex-wrap gap-2 md:ml-auto"
+            >
+              <label htmlFor={emailInputId} className="sr-only">Email address</label>
+              <input
+                id={emailInputId}
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="Your email address"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="bhn-input min-w-0 flex-1"
+              />
+              <button type="submit" disabled={isLoading} className="bhn-btn bhn-btn-primary disabled:opacity-70">
+                {isLoading ? "Subscribing…" : "Subscribe"}
+              </button>
+              {message ? <p className="w-full text-xs text-[var(--bhn-text-muted)]" role="status">{message}</p> : null}
+            </form>
           </div>
-          <form
-            onSubmit={handleSubscribe}
-            className="flex w-full max-w-md flex-wrap gap-2 md:ml-auto"
-          >
-            <label htmlFor={emailInputId} className="sr-only">Email address</label>
-            <input
-              id={emailInputId}
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="Your email address"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="bhn-input min-w-0 flex-1"
-            />
-            <button type="submit" disabled={isLoading} className="bhn-btn bhn-btn-primary disabled:opacity-70">
-              {isLoading ? "Subscribing…" : "Subscribe"}
-            </button>
-            {message ? <p className="w-full text-xs text-[var(--bhn-text-muted)]" role="status">{message}</p> : null}
-          </form>
-        </div>
+        ) : null}
 
         {/* Link columns */}
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-5 pt-8">

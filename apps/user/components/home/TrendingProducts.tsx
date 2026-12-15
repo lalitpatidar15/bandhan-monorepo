@@ -11,24 +11,24 @@ export default function TrendingProducts() {
   const products = data?.products || [];
 
   return (
-    <section className="bg-[var(--bhn-surface-2)] px-4 py-12 sm:px-6 md:py-16">
-      <div className="mx-auto max-w-7xl">
-        <div className="flex items-end justify-between mb-8">
+    <section className="bhn-home-section bhn-home-section--soft">
+      <div className="bhn-home-section-inner">
+        <div className="bhn-home-section-heading">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bhn-text)]">What's hot right now</p>
-            <h2 className="mt-2 text-2xl font-bold text-[var(--bhn-text)] sm:text-3xl" style={{ fontFamily: 'var(--bhn-font-display)' }}>Trending products</h2>
+            <p className="bhn-home-section-eyebrow">What&apos;s hot right now</p>
+            <h2 className="bhn-home-section-title">Trending products</h2>
           </div>
-          <a href="/explore?type=products" className="hidden items-center gap-1 text-sm font-semibold text-[var(--bhn-brand-700)] transition hover:text-[var(--bhn-brand-800)] sm:flex">
+          <a href="/explore?type=products" className="bhn-home-view-all hidden sm:inline-flex">
             View all <ArrowRight size={15} />
           </a>
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5">
             {Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} height={270} />)}
           </div>
         ) : products.length > 0 ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5">
             {products.map((product) => (
               <a key={product.id} href={`/listings/product/${product.id}`} className="bhn-listing-card group">
                 <div className="bhn-listing-card-image relative overflow-hidden aspect-square">
@@ -72,7 +72,7 @@ export default function TrendingProducts() {
         )}
 
         <div className="mt-6 text-center sm:hidden">
-          <a href="/explore?type=products" className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--bhn-brand-700)]">
+          <a href="/explore?type=products" className="bhn-home-view-all">
             View all products <ArrowRight size={15} />
           </a>
         </div>

@@ -10,14 +10,14 @@ export default function FeaturedServices() {
   const services = (data?.services || []).slice(0, 4);
 
   return (
-    <section className="bg-[var(--bhn-surface)] px-4 py-12 sm:px-6 md:py-16">
-      <div className="mx-auto max-w-7xl">
-        <div className="flex items-end justify-between mb-8">
+    <section className="bhn-home-section bhn-home-section--soft">
+      <div className="bhn-home-section-inner">
+        <div className="bhn-home-section-heading">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bhn-text)]">Verified professionals</p>
-            <h2 className="mt-2 text-2xl font-bold text-[var(--bhn-text)] sm:text-3xl" style={{ fontFamily: 'var(--bhn-font-display)' }}>Featured services</h2>
+            <p className="bhn-home-section-eyebrow">Verified professionals</p>
+            <h2 className="bhn-home-section-title">Featured services</h2>
           </div>
-          <a href="/explore?type=services" className="hidden items-center gap-1 text-sm font-semibold text-[var(--bhn-brand-700)] transition hover:text-[var(--bhn-brand-800)] sm:flex">
+          <a href="/explore?type=services" className="bhn-home-view-all hidden sm:inline-flex">
             View all <ArrowRight size={15} />
           </a>
         </div>
@@ -68,6 +68,11 @@ export default function FeaturedServices() {
             />
           </div>
         )}
+        <div className="mt-6 text-center sm:hidden">
+          <a href="/explore?type=services" className="bhn-home-view-all">
+            View all services <ArrowRight size={15} />
+          </a>
+        </div>
       </div>
     </section>
   );
