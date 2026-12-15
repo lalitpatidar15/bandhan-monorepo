@@ -92,7 +92,7 @@ export function PortalHeader({
 
   return (
     <header
-      className={`${sticky ? 'sticky top-0 z-40' : 'relative z-40'} border-b backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-300 ${
+      className={`bhn-portal-header ${sticky ? 'sticky top-0 z-40' : 'relative z-40'} border-b backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-300 ${
         scrolled ? 'shadow-[var(--bhn-shadow-sm)]' : ''
       }`}
       style={{ borderColor: scrolled ? 'var(--bhn-border-strong)' : 'var(--bhn-border)', background: scrolled ? 'color-mix(in srgb, var(--bhn-surface) 96%, transparent)' : 'color-mix(in srgb, var(--bhn-surface) 92%, transparent)' }}

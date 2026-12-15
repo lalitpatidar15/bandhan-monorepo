@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "@bandhan/ui/styles.css";
 import "./globals.css";
+import "@bandhan/ui/premium.css";
 import ReduxProvider from "@/app/redux/provider";
 import RouteGuard from "@/components/auth/RouteGuard";
 import { Toaster } from "react-hot-toast";
@@ -35,7 +36,7 @@ export default function RootLayout({
       className={`${manrope.variable} ${cormorant.variable} h-full antialiased`}
     >
       <body
-        className="min-h-full flex flex-col bg-[var(--bhn-bg)] text-[var(--bhn-text)] font-[var(--bhn-font-sans)]"
+        className="bhn-premium-portal min-h-full flex flex-col bg-[var(--bhn-bg)] text-[var(--bhn-text)] font-[var(--bhn-font-sans)]"
         suppressHydrationWarning
       >
         <ThemeLock />

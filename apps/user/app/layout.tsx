@@ -1,5 +1,6 @@
 import "@bandhan/ui/styles.css";
 import "./globals.css";
+import "@bandhan/ui/premium.css";
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import AppShellClient from "@/components/AppShellClient";
@@ -29,7 +30,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body suppressHydrationWarning className={`${manrope.variable} ${cormorant.variable}`}>
+      <body suppressHydrationWarning className={`${manrope.variable} ${cormorant.variable} bhn-premium-portal`}>
         <AppShellClient>{children}</AppShellClient>
       </body>
     </html>

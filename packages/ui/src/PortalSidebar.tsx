@@ -128,6 +128,7 @@ export function PortalSidebar({
                       className={`relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                         active ? 'bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-800)] shadow-[inset_3px_0_0_var(--bhn-brand-600)]' : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-surface-2)] hover:text-[var(--bhn-text)]'
                       }`}
+                      data-active={active ? "true" : undefined}
                     >
                       {item.icon && <span className="shrink-0">{item.icon}</span>}
                       <span className="flex-1 text-left">{item.label}</span>
@@ -152,6 +153,7 @@ export function PortalSidebar({
                                   ? 'font-medium text-[var(--bhn-brand-700)] bg-[var(--bhn-brand-50)]'
                                   : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-surface)]'
                               }`}
+                              data-active={childActive ? "true" : undefined}
                             >
                               {child.label}
                             </a>
@@ -173,6 +175,7 @@ export function PortalSidebar({
                       ? 'bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-800)] shadow-[inset_3px_0_0_var(--bhn-brand-600)]'
                       : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-surface-2)] hover:text-[var(--bhn-text)]'
                   }`}
+                  data-active={active ? "true" : undefined}
                 >
                   {item.icon && <span className="shrink-0">{item.icon}</span>}
                   <span className="flex-1">{item.label}</span>
@@ -258,9 +261,10 @@ export function PortalSidebar({
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="fixed left-4 top-3 z-50 flex h-11 w-11 items-center justify-center rounded-full border bg-white shadow-md lg:hidden"
+        className="bhn-portal-sidebar-toggle fixed left-4 top-3 z-50 flex h-11 w-11 items-center justify-center rounded-full border bg-white shadow-md lg:hidden"
         style={{ borderColor: 'var(--bhn-border)', color: 'var(--bhn-brand-600)' }}
         aria-label="Open menu"
+        aria-expanded={mobileOpen}
       >
         <Menu size={20} />
       </button>
@@ -288,7 +292,7 @@ export function PortalSidebar({
 
       {/* Desktop sidebar */}
       <aside
-        className={`hidden h-dvh w-60 shrink-0 overflow-y-auto border-r lg:block ${className || ''}`}
+        className={`bhn-portal-sidebar hidden h-dvh w-60 shrink-0 overflow-y-auto border-r lg:block ${className || ''}`}
         style={{ background: 'var(--bhn-surface)', borderColor: 'var(--bhn-border-strong)' }}
       >
         {sidebarContent}

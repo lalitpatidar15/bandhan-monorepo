@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "@bandhan/ui/styles.css";
 import "./globals.css";
+import "@bandhan/ui/premium.css";
 import { Providers } from "./providers";
 import { Toaster } from "react-hot-toast";
 
@@ -32,7 +33,7 @@ export default function RootLayout({
       lang="en"
       className={`${manrope.variable} ${cormorant.variable} h-full antialiased`}
     >
-      <body className="min-h-screen bg-[var(--bhn-bg)] text-[var(--bhn-text)] font-[var(--bhn-font-sans)]" suppressHydrationWarning>
+      <body className="bhn-premium-portal min-h-screen bg-[var(--bhn-bg)] text-[var(--bhn-text)] font-[var(--bhn-font-sans)]" suppressHydrationWarning>
         <Providers>
           {children}
         </Providers>
