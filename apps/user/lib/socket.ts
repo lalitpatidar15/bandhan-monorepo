@@ -6,7 +6,8 @@ let socketDisabled = false;
 
 const isVercelServerlessUrl = (url: string) => {
   try {
-    return new URL(url).hostname.endsWith(".vercel.app");
+    const hostname = new URL(url).hostname;
+    return hostname.endsWith(".vercel.app") || hostname === "api.bandhaneventshub.com";
   } catch {
     return false;
   }
