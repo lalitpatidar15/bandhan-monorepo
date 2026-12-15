@@ -45,34 +45,19 @@ input, select, textarea, button {
 /* Compatibility layer for authenticated screens that pre-date the shared UI
    package. It keeps their behavior intact while bringing every seller route
    onto the same restrained operations palette. */
-[class*="bg-[var(--bhn-surface-2)]"],
-[class*="bg-[var(--bhn-surface-2)]"],
-[class*="bg-[var(--bhn-surface-2)]"],
-[class*="bg-[var(--bhn-surface-2)]"] {
-  background-color: var(--bhn-bg) !important;
-}
-
-[class*="bg-[var(--bhn-surface-2)]"],
-[class*="bg-[var(--bhn-surface-2)]"],
 [class*="bg-[var(--bhn-surface-2)]"] {
   background-color: var(--bhn-surface-2) !important;
 }
 
-[class*="text-[var(--bhn-text)]"],
-[class*="text-[var(--bhn-text)]"],
 [class*="text-[var(--bhn-text)]"] {
   color: var(--bhn-text) !important;
 }
 
 [class*="text-[var(--bhn-text-soft)]"],
-[class*="text-[var(--bhn-text-muted)]"],
 [class*="text-[var(--bhn-text-muted)]"] {
   color: var(--bhn-text-muted) !important;
 }
 
-[class*="border-[var(--bhn-border)]"],
-[class*="border-[var(--bhn-border)]"],
-[class*="border-[var(--bhn-border)]"],
 [class*="border-[var(--bhn-border)]"] {
   border-color: var(--bhn-border) !important;
 }

@@ -1,6 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Search, Sparkles } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 
 const discoveryLinks = [
   { label: "Products", href: "/explore?type=products" },
@@ -10,6 +13,16 @@ const discoveryLinks = [
 ];
 
 export default function HeroCarousel() {
+  const reduceMotion = useReducedMotion();
+  const itemVariants = {
+    hidden: { opacity: 0, y: reduceMotion ? 0 : 12 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: reduceMotion ? 0 : 0.4, ease: "easeOut" as const },
+    },
+  };
+
   return (
     <section className="bhn-home-hero" aria-labelledby="home-heading">
       <Image
@@ -22,25 +35,36 @@ export default function HeroCarousel() {
       />
       <div className="bhn-home-hero-shade" aria-hidden="true" />
       <div className="bhn-home-hero-inner">
-        <div className="bhn-home-hero-copy">
-          <p className="bhn-home-kicker"><Sparkles size={14} aria-hidden="true" /> Weddings, events and beyond</p>
-          <h1 id="home-heading">Everything for your celebration, <em>all in one place.</em></h1>
-          <p className="bhn-home-lead">
+        <motion.div
+          className="bhn-home-hero-copy"
+          initial={reduceMotion ? false : "hidden"}
+          animate="visible"
+          variants={{
+            hidden: { opacity: 0 },
+            visible: {
+              opacity: 1,
+              transition: { staggerChildren: reduceMotion ? 0 : 0.08 },
+            },
+          }}
+        >
+          <motion.p variants={itemVariants} className="bhn-home-kicker"><Sparkles size={14} aria-hidden="true" /> Weddings, events and beyond</motion.p>
+          <motion.h1 variants={itemVariants} id="home-heading">Everything for your celebration, <em>all in one place.</em></motion.h1>
+          <motion.p variants={itemVariants} className="bhn-home-lead">
             Compare products, trusted services and memorable venues—then keep every booking and plan together.
-          </p>
-          <div className="bhn-home-actions">
+          </motion.p>
+          <motion.div variants={itemVariants} className="bhn-home-actions">
             <Link className="bhn-home-primary" href="/explore?type=products">
               <Search size={18} aria-hidden="true" /> Explore marketplace <ArrowRight size={17} aria-hidden="true" />
             </Link>
             <Link className="bhn-home-secondary" href="/planner">
               <CalendarDays size={18} aria-hidden="true" /> Plan an event
             </Link>
-          </div>
-          <nav className="bhn-home-discovery" aria-label="Explore Bandhan">
+          </motion.div>
+          <motion.nav variants={itemVariants} className="bhn-home-discovery" aria-label="Explore Bandhan">
             <span>Popular:</span>
             {discoveryLinks.map((item) => <Link key={item.label} href={item.href}>{item.label}</Link>)}
-          </nav>
-        </div>
+          </motion.nav>
+        </motion.div>
       </div>
     </section>
   );

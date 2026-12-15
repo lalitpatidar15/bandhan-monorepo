@@ -92,7 +92,7 @@ export function PortalHeader({
 
   return (
     <header
-      className={`${sticky ? 'sticky top-0 z-40' : 'relative z-40'} border-b backdrop-blur-md transition-all duration-300 ${
+      className={`${sticky ? 'sticky top-0 z-40' : 'relative z-40'} border-b backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-300 ${
         scrolled ? 'shadow-[var(--bhn-shadow-sm)]' : ''
       }`}
       style={{ borderColor: scrolled ? 'var(--bhn-border-strong)' : 'var(--bhn-border)', background: scrolled ? 'color-mix(in srgb, var(--bhn-surface) 96%, transparent)' : 'color-mix(in srgb, var(--bhn-surface) 92%, transparent)' }}
@@ -105,7 +105,7 @@ export function PortalHeader({
           onClick={onLogoClick}
           className="flex shrink-0 items-center gap-3 rounded-xl outline-none ring-offset-2 transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[var(--bhn-brand-600)]"
         >
-          <img src="/Group1.png" alt="Bandhan Events Hub" className="h-10 w-auto rounded-lg px-2.5 py-1.5" style={{ background: '#2A1C16' }} />
+          <img src="/Group1.png" alt="Bandhan Events Hub" width={433} height={96} className="h-10 w-auto rounded-lg px-2.5 py-1.5" style={{ background: '#2A1C16' }} />
           {portalName && (
             <span className="hidden border-l border-[var(--bhn-border)] pl-3 text-[11px] font-bold uppercase tracking-[0.13em] text-[var(--bhn-text-muted)] sm:inline">
               {portalName}
@@ -115,13 +115,13 @@ export function PortalHeader({
 
         {/* Desktop nav */}
         {navItems.length > 0 && (
-          <nav className="hidden lg:block">
-            <ul className="flex items-center gap-1.5">
+          <nav aria-label="Primary navigation" className="portal-header-desktop-nav">
+            <ul className="flex items-center gap-2">
               {navItems.map((item) => (
                 <li key={item.href}>
                   <a
                     href={item.href}
-                    className="relative block rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-[var(--bhn-brand-50)]"
+                    className="relative flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-[var(--bhn-brand-50)]"
                     style={{
                       color: isActive(item.href) ? 'var(--bhn-brand-700)' : 'var(--bhn-text-muted)',
                       fontWeight: isActive(item.href) ? 600 : 500,
@@ -154,12 +154,12 @@ export function PortalHeader({
                 }
               }}
               aria-label={action.label}
-              className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-[var(--bhn-brand-50)] hover:text-[var(--bhn-brand-700)] ${action.showLabel ? 'h-10 w-10 px-0 sm:h-11 sm:w-auto sm:gap-2 sm:px-3.5 sm:text-sm sm:font-semibold' : 'h-11 w-11'}`}
+              className={`relative flex items-center justify-center rounded-full transition-colors hover:bg-[var(--bhn-brand-50)] hover:text-[var(--bhn-brand-700)] ${action.showLabel ? 'h-11 w-11 px-0 sm:w-auto sm:gap-2 sm:px-3.5 sm:text-sm sm:font-semibold' : 'h-11 w-11'}`}
               style={{ color: 'var(--bhn-text-muted)' }}
               target={action.href?.startsWith('http') ? '_blank' : undefined}
               rel={action.href?.startsWith('http') ? 'noopener noreferrer' : undefined}
             >
-              {action.icon}
+              <span aria-hidden="true">{action.icon}</span>
               {action.showLabel && <span className="hidden sm:inline">{action.label}</span>}
               {action.badge != null && action.badge > 0 && (
                 <span
@@ -179,7 +179,8 @@ export function PortalHeader({
                 type="button"
                 onClick={() => setDropdownOpen((o) => !o)}
                 aria-label="Account"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border transition-colors hover:bg-[var(--bhn-surface-2)]"
+                aria-expanded={dropdownOpen}
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border transition-colors hover:bg-[var(--bhn-surface-2)]"
                 style={{
                   borderColor: dropdownOpen ? 'var(--bhn-brand-400)' : 'var(--bhn-border-strong)',
                   background: dropdownOpen ? 'var(--bhn-brand-50)' : 'var(--bhn-surface)',
@@ -187,9 +188,9 @@ export function PortalHeader({
                 }}
               >
                 {userAvatar ? (
-                  <img src={userAvatar} alt={userName || 'User'} className="h-9 w-9 rounded-full object-cover" />
+                  <img src={userAvatar} alt={userName || 'User'} width={36} height={36} className="h-9 w-9 rounded-full object-cover" />
                 ) : (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-white" style={{ background: 'var(--bhn-brand-700)' }}>{userName?.charAt(0)?.toUpperCase() || 'U'}</span>
+                  <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-white" style={{ background: 'var(--bhn-brand-700)' }}>{userName?.charAt(0)?.toUpperCase() || 'U'}</span>
                 )}
               </button>
 
@@ -219,7 +220,7 @@ export function PortalHeader({
                         return <div key={i} className="mb-1 mt-2 border-t px-2 pt-2" style={{ borderColor: 'var(--bhn-border)' }}><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bhn-text-muted)]">{dividerIndex === 1 ? 'Explore other portals' : 'Session'}</p></div>;
                       }
                       const content = (
-                        <span className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${item.destructive ? 'text-red-600 hover:bg-red-50' : 'hover:bg-[var(--bhn-surface-2)]'}`} style={{ color: item.destructive ? undefined : 'var(--bhn-text-muted)' }}>
+                        <span className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${item.destructive ? 'text-red-600 hover:bg-red-50' : 'hover:bg-[var(--bhn-surface-2)]'}`} style={{ color: item.destructive ? undefined : 'var(--bhn-text-muted)' }}>
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: item.destructive ? 'rgb(254 242 242)' : 'var(--bhn-surface-2)', color: item.destructive ? 'rgb(220 38 38)' : 'var(--bhn-brand-700)' }}>
                             {item.icon || (item.destructive ? <LogOut size={15} /> : item.external ? <ArrowUpRight size={15} /> : <ChevronRight size={15} />)}
                           </span>
@@ -254,11 +255,12 @@ export function PortalHeader({
             <button
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--bhn-border)] transition hover:bg-[var(--bhn-brand-50)] lg:hidden"
+              aria-expanded={mobileOpen}
+              className="portal-header-mobile-toggle h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--bhn-border)] transition hover:bg-[var(--bhn-brand-50)]"
               style={{ color: 'var(--bhn-brand-600)' }}
-              aria-label="Toggle menu"
+              aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             >
-              {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+              <span aria-hidden="true">{mobileOpen ? <X size={20} /> : <Menu size={20} />}</span>
             </button>
           )}
         </div>
@@ -266,7 +268,7 @@ export function PortalHeader({
 
       {/* Mobile drawer */}
       {mobileOpen && navItems.length > 0 && (
-        <div className="border-t shadow-[0_14px_30px_rgba(74,42,26,0.08)] lg:hidden" style={{ borderColor: 'var(--bhn-border)', background: 'var(--bhn-surface)' }}>
+        <nav aria-label="Primary navigation" className="portal-header-mobile-drawer border-t shadow-[0_14px_30px_rgba(74,42,26,0.08)]" style={{ borderColor: 'var(--bhn-border)', background: 'var(--bhn-surface)' }}>
           <ul className="max-h-[70vh] overflow-y-auto px-4 py-4">
             {navItems.map((item) => (
               <li key={item.href}>
@@ -284,7 +286,7 @@ export function PortalHeader({
               </li>
             ))}
           </ul>
-        </div>
+        </nav>
       )}
 
       {/* Extra content (tabs, etc.) */}

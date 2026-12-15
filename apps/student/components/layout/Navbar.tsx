@@ -17,49 +17,54 @@ export default function Navbar({
   const router = useRouter();
 
   return (
-    <div className="h-14 bg-[var(--bhn-surface)] border-b border-[var(--bhn-border)] flex items-center justify-between px-6">
-      {/* Left */}
+    <header className="flex min-h-14 items-center justify-between border-b border-[var(--bhn-border)] bg-[var(--bhn-surface)] px-4 sm:px-6">
       <h1 className="bhn-pageheader-title text-lg">{title}</h1>
-
-      {/* Right */}
       <div className="relative">
         <button
+          type="button"
           onClick={() => setOpen(!open)}
-          className="flex items-center gap-2"
+          aria-expanded={open}
+          aria-controls="student-account-menu"
+          aria-label={open ? "Close account menu" : "Open account menu"}
+          className="flex min-h-11 items-center gap-2 rounded-lg px-2 transition-colors hover:bg-[var(--bhn-surface-2)]"
         >
           <div className="bhn-avatar bhn-avatar-sm bg-[var(--bhn-surface-3)] text-[var(--bhn-text-muted)]">
             {userName[0]}
           </div>
-          <span className="text-sm">{userName}</span>
+          <span className="hidden max-w-32 truncate text-sm sm:inline">{userName}</span>
         </button>
 
-        {/* Dropdown */}
-        {open && (
-          <div className="absolute right-0 mt-2 w-40 bg-[var(--bhn-surface)] border border-[var(--bhn-border)] rounded-lg shadow-[var(--bhn-shadow)]">
-            <button
-              onClick={() => router.push("/student/profile")}
-              className="w-full text-left px-4 py-2 hover:bg-[var(--bhn-surface-2)] text-sm"
-            >
-              Profile
-            </button>
-            <button
-              onClick={() => router.push("/student/profile")}
-              className="w-full text-left px-4 py-2 hover:bg-[var(--bhn-surface-2)] text-sm"
-            >
-              Settings
-            </button>
-            <button
-              onClick={() => {
-                clearAcademySession();
-                window.location.assign(centralLoginUrl());
-              }}
-              className="w-full text-left px-4 py-2 hover:bg-[var(--bhn-error-50)] text-[var(--bhn-error-600)] text-sm"
-            >
-              Logout
-            </button>
-          </div>
-        )}
+        <div
+          id="student-account-menu"
+          hidden={!open}
+          className="absolute right-0 z-50 mt-2 w-44 rounded-lg border border-[var(--bhn-border)] bg-[var(--bhn-surface)] shadow-[var(--bhn-shadow)]"
+        >
+          <button
+            type="button"
+            onClick={() => router.push("/student/profile")}
+            className="flex min-h-11 w-full items-center px-4 text-left text-sm hover:bg-[var(--bhn-surface-2)]"
+          >
+            Profile
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push("/student/profile")}
+            className="flex min-h-11 w-full items-center px-4 text-left text-sm hover:bg-[var(--bhn-surface-2)]"
+          >
+            Settings
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              clearAcademySession();
+              window.location.assign(centralLoginUrl());
+            }}
+            className="flex min-h-11 w-full items-center px-4 text-left text-sm text-[var(--bhn-error-600)] hover:bg-[var(--bhn-error-50)]"
+          >
+            Logout
+          </button>
+        </div>
       </div>
-    </div>
+    </header>
   );
 }

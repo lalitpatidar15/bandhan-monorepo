@@ -125,7 +125,7 @@ export function PortalSidebar({
                     <button
                       type="button"
                       onClick={() => toggleSection(item.label)}
-                      className={`relative flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                      className={`relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                         active ? 'bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-800)] shadow-[inset_3px_0_0_var(--bhn-brand-600)]' : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-surface-2)] hover:text-[var(--bhn-text)]'
                       }`}
                     >
@@ -147,7 +147,7 @@ export function PortalSidebar({
                               key={child.href}
                               href={onNavigate ? undefined : child.href}
                               onClick={onNavigate ? () => handleNavClick(child.href) : undefined}
-                              className={`block rounded-lg px-3 py-2 text-sm transition ${
+                              className={`flex min-h-11 items-center rounded-lg px-3 py-2 text-sm transition ${
                                 childActive
                                   ? 'font-medium text-[var(--bhn-brand-700)] bg-[var(--bhn-brand-50)]'
                                   : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-surface)]'
@@ -168,7 +168,7 @@ export function PortalSidebar({
                   key={item.label}
                   href={onNavigate ? undefined : item.href}
                   onClick={onNavigate && item.href ? () => handleNavClick(item.href!) : undefined}
-                  className={`relative flex min-h-10 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                  className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                     active
                       ? 'bg-[var(--bhn-brand-50)] text-[var(--bhn-brand-800)] shadow-[inset_3px_0_0_var(--bhn-brand-600)]'
                       : 'text-[var(--bhn-text-muted)] hover:bg-[var(--bhn-surface-2)] hover:text-[var(--bhn-text)]'
@@ -198,7 +198,7 @@ export function PortalSidebar({
               href={link.href}
               target={link.external ? '_blank' : undefined}
               rel={link.external ? 'noopener noreferrer' : undefined}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-[var(--bhn-text-muted)] transition hover:bg-[var(--bhn-surface)]"
+              className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs text-[var(--bhn-text-muted)] transition hover:bg-[var(--bhn-surface)]"
             >
               {link.icon}
               {link.label}
@@ -242,7 +242,7 @@ export function PortalSidebar({
             <button
               type="button"
               onClick={onLogout}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
             >
               <LogOut size={16} /> Logout
             </button>
@@ -258,7 +258,7 @@ export function PortalSidebar({
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="fixed left-4 top-3 z-50 flex h-10 w-10 items-center justify-center rounded-full border bg-white shadow-md lg:hidden"
+        className="fixed left-4 top-3 z-50 flex h-11 w-11 items-center justify-center rounded-full border bg-white shadow-md lg:hidden"
         style={{ borderColor: 'var(--bhn-border)', color: 'var(--bhn-brand-600)' }}
         aria-label="Open menu"
       >
@@ -276,7 +276,7 @@ export function PortalSidebar({
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-[var(--bhn-surface)]"
+              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-[var(--bhn-surface)]"
               style={{ color: 'var(--bhn-text-muted)' }}
             >
               <X size={18} />

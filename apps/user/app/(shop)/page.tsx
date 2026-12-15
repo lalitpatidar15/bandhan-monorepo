@@ -31,6 +31,7 @@ export default function RootPage() {
           nextHref="/planner"
           actionLabel="Start planning"
           help={<a href="/contact">Need help? Talk to Bandhan support</a>}
+          className="bhn-spotlight-card"
         />
       </div>
       <TrustBar />

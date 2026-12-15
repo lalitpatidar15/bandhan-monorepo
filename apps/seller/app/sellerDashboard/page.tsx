@@ -8,6 +8,15 @@ import {
     Star,
     Download,
 } from "lucide-react";
+import {
+    CartesianGrid,
+    Line,
+    LineChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from "recharts";
 import { useRouter } from "next/navigation";
 import Sidebar from "../../components/Sidebar";
 import SellerHeader from "../../components/SellerHeader";
@@ -327,21 +336,48 @@ export default function SellerDashboard() {
                                     ]}
                                 />
 
-                                <div className="flex h-[240px] items-end justify-between gap-3" aria-label="Daily order revenue for the last seven days">
+                                <div className="h-[240px] w-full" role="img" aria-label="Daily order revenue for the last seven days">
                                     {!hasLoadedDashboard ? (
                                         <p className="w-full text-center text-sm text-[var(--bhn-text-muted)]">Loading revenue…</p>
                                     ) : dailyRevenue.every((day) => day.total === 0) ? (
                                         <p className="w-full text-center text-sm text-[var(--bhn-text-muted)]">No order revenue in the last seven days.</p>
-                                    ) : dailyRevenue.map((day) => (
-                                        <div key={day.label} className="flex flex-1 flex-col items-center gap-3">
-                                            <div
-                                                className="w-full rounded-md bg-[var(--bhn-brand-200)]"
-                                                style={{ height: `${day.height}px` }}
-                                                title={`${day.label}: ₹${day.total.toLocaleString("en-IN")}`}
-                                            />
-                                            <span className="text-xs text-[var(--bhn-text-soft)]">{day.label}</span>
-                                        </div>
-                                    ))}
+                                    ) : (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <LineChart data={dailyRevenue} margin={{ top: 12, right: 12, bottom: 4, left: 0 }}>
+                                                <CartesianGrid stroke="var(--bhn-border)" strokeDasharray="3 3" vertical={false} />
+                                                <XAxis
+                                                    dataKey="label"
+                                                    axisLine={false}
+                                                    tickLine={false}
+                                                    tick={{ fill: "var(--bhn-text-muted)", fontSize: 12 }}
+                                                />
+                                                <YAxis
+                                                    width={64}
+                                                    axisLine={false}
+                                                    tickLine={false}
+                                                    tick={{ fill: "var(--bhn-text-muted)", fontSize: 11 }}
+                                                    tickFormatter={(value) => `₹${Number(value).toLocaleString("en-IN")}`}
+                                                />
+                                                <Tooltip
+                                                    formatter={(value) => [`₹${Number(value).toLocaleString("en-IN")}`, "Revenue"]}
+                                                    contentStyle={{
+                                                        background: "var(--bhn-surface)",
+                                                        borderColor: "var(--bhn-border)",
+                                                        borderRadius: 12,
+                                                    }}
+                                                />
+                                                <Line
+                                                    type="monotone"
+                                                    dataKey="total"
+                                                    name="Revenue"
+                                                    stroke="var(--bhn-brand-600)"
+                                                    strokeWidth={3}
+                                                    dot={{ r: 3, fill: "var(--bhn-brand-600)" }}
+                                                    activeDot={{ r: 5 }}
+                                                />
+                                            </LineChart>
+                                        </ResponsiveContainer>
+                                    )}
                                 </div>
                             </Card>
 
