@@ -6,6 +6,7 @@ import PromoCollections from "@/components/home/PromoCollections";
 import PromoStrip from "@/components/home/PromoStrip";
 import FeaturedServices from "@/components/home/FeaturedServices";
 import FeaturedVenues from "@/components/home/FeaturedVenues";
+import PortalShowcase from "@/components/home/PortalShowcase";
 import ReviewsSection from "@/components/home/ReviewsSection";
 import Newsletter from "@/components/home/Newsletter";
 import { JourneyPanel } from "@bandhan/ui";
@@ -41,6 +42,7 @@ export default function RootPage() {
       <PromoStrip />
       <FeaturedServices />
       <FeaturedVenues />
+      <PortalShowcase />
       <ReviewsSection />
       <Newsletter />
     </>
