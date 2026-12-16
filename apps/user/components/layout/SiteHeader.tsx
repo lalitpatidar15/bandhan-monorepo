@@ -34,14 +34,22 @@ export default function SiteHeader() {
   const hasHydrated = useSyncExternalStore(subscribeToBrowser, browserSnapshot, serverSnapshot);
   const signedIn = hasHydrated && isInitialized && isAuthenticated;
 
+  // A signed-in buyer uses this portal to shop/book; cross-portal links
+  // (Courses/Jobs and other portal shortcuts) are hidden to keep the nav
+  // focused. Anonymous visitors still see the full ecosystem nav.
+  const isBuyer = signedIn && (!user?.role || user.role === "user");
   const navItems = [
     { label: "Home", href: "/" },
     { label: "Products", href: "/explore?type=products" },
     { label: "Rentals", href: "/rentals" },
     { label: "Services", href: "/explore?type=services" },
     { label: "Venues", href: "/explore?type=venues" },
-    { label: "Courses", href: "/courses" },
-    { label: "Jobs", href: "/jobs" },
+    ...(!isBuyer
+      ? [
+          { label: "Courses", href: "/courses" },
+          { label: "Jobs", href: "/jobs" },
+        ]
+      : []),
     { label: "Community", href: "/community" },
     { label: "Contact", href: "/contact" },
   ];
@@ -96,25 +104,29 @@ export default function SiteHeader() {
           href: "/notification",
           icon: <Bell size={16} />,
         },
-        { divider: true },
-        {
-          label: "Seller Portal",
-          href: `${SELLER_PORTAL_URL}`,
-          external: true,
-          icon: <Store size={16} />,
-        },
-        {
-          label: "Student Portal",
-          href: `${STUDENT_PORTAL_URL}`,
-          external: true,
-          icon: <UserRound size={16} />,
-        },
-        {
-          label: "Careers Portal",
-          href: `${JOB_PORTAL_URL}`,
-          external: true,
-          icon: <BriefcaseBusiness size={16} />,
-        },
+        ...(!isBuyer
+          ? [
+              { divider: true },
+              {
+                label: "Seller Portal",
+                href: `${SELLER_PORTAL_URL}`,
+                external: true,
+                icon: <Store size={16} />,
+              },
+              {
+                label: "Student Portal",
+                href: `${STUDENT_PORTAL_URL}`,
+                external: true,
+                icon: <UserRound size={16} />,
+              },
+              {
+                label: "Careers Portal",
+                href: `${JOB_PORTAL_URL}`,
+                external: true,
+                icon: <BriefcaseBusiness size={16} />,
+              },
+            ]
+          : []),
         { divider: true },
         {
           label: "Logout",
