@@ -97,10 +97,13 @@ export default function LoginForm() {
     setForm({ email: "", password: "", remember: false });
     toast.success("Login successful!", { id: "portal-login" });
 
+    // Buyers land on the storefront home after signing in. They can explore
+    // products, venues and the rest of the marketplace from there themselves.
+    // An explicit, safe `next` destination (e.g. a deep link) still wins.
     const next = new URLSearchParams(window.location.search).get("next");
     const destination = next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") && !next.startsWith("/signup")
       ? next
-      : "/dashboard";
+      : "/";
     router.replace(destination);
   }, [dispatch, router]);
 
